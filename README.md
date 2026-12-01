@@ -144,7 +144,7 @@ Then open the local URL shown in the terminal. The website uses the actual dashb
 - External score variables are powerful but partially black-box; fairness monitoring and human review remain necessary.
 - OOF AUC and final validation AUC are not one-for-one comparable: OOF is fold-based across the labeled population, while validation is a fixed holdout.
 
-## Reproducibility and Evidence
+## Reproducing the analysis
 
 - Canonical final evidence tables are stored in [`outputs/final/`](outputs/final/).
 - Headline metrics are mapped to committed source tables in [`docs/METRICS_SOURCE_OF_TRUTH.csv`](docs/METRICS_SOURCE_OF_TRUTH.csv).

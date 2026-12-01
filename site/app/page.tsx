@@ -65,7 +65,7 @@ export default function Home() {
           <a href="#dashboard">Dashboard</a>
           <a href="#findings">Findings</a>
           <a href="#model">Model</a>
-          <a href="#evidence">Evidence</a>
+          <a href="#evidence">Resources</a>
         </div>
         <a className="icon-link" href="https://github.com/susayold/credit-risk-analytics-ml-scoring" target="_blank" rel="noreferrer" aria-label="Open GitHub repository"><GitBranch size={20} /></a>
       </nav>
@@ -143,7 +143,7 @@ export default function Home() {
       </section>
 
       <section className="section pipeline-section" id="pipeline">
-        <div className="section-heading"><p className="eyebrow">End-to-end ownership</p><h2>How the evidence was built</h2></div>
+        <div className="section-heading"><p className="eyebrow">End-to-end ownership</p><h2>How the analysis was built</h2></div>
         <div className="pipeline-grid">
           {pipeline.map(({ step, title, copy, icon: Icon }) => (
             <div className="pipeline-item" key={step}><div className="pipeline-icon"><Icon size={20} /></div><span>{step}</span><h3>{title}</h3><p>{copy}</p></div>
@@ -184,14 +184,14 @@ export default function Home() {
 
       <section className="section evidence-section" id="evidence">
         <div className="section-heading split-heading">
-          <div><p className="eyebrow">Reproducible evidence</p><h2>Inspect the work behind the claims</h2></div>
+          <div><h2>Project resources</h2></div>
           <p>The repository is organized by purpose so reviewers can move directly from code to output without searching through draft files.</p>
         </div>
         <div className="evidence-links">
           <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/sql" target="_blank" rel="noreferrer"><Database size={22} /><div><strong>SQL ETL</strong><span>Seven scripts from base cleaning to customer master and segment analysis.</span></div><ArrowUpRight size={18} /></a>
           <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/src" target="_blank" rel="noreferrer"><Code2 size={22} /><div><strong>Python pipeline</strong><span>Descriptive, diagnostic and modeling code with generated result tables.</span></div><ArrowUpRight size={18} /></a>
           <a href="/credit-risk-power-bi-dashboard.pdf" target="_blank"><BarChart3 size={22} /><div><strong>Power BI export</strong><span>Open the complete six-page dashboard as a PDF.</span></div><ArrowUpRight size={18} /></a>
-          <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/outputs" target="_blank" rel="noreferrer"><ShieldCheck size={22} /><div><strong>Result evidence</strong><span>Tables and figures supporting every reported metric.</span></div><ArrowUpRight size={18} /></a>
+          <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/outputs" target="_blank" rel="noreferrer"><ShieldCheck size={22} /><div><strong>Analysis results</strong><span>Tables and figures supporting every reported metric.</span></div><ArrowUpRight size={18} /></a>
         </div>
       </section>
 
