@@ -1,0 +1,2205 @@
+## Slide 1
+
+HOME CREDIT  ·  DEFAULT RISK
+
+PHÂN TÍCH DỮ LIỆU
+
+RỦI RO TÍN DỤNG
+
+Từ dữ liệu nhiều bảng → bảng điều khiển, kiểm chứng thống kê, học máy và khuyến nghị vận hành.
+
+Bảng điều khiển phát hiện mẫu hình rủi ro.
+
+Phân tích chẩn đoán kiểm chứng tín hiệu bằng thống kê.
+
+Học máy chuyển insight thành điểm ưu tiên rà soát.
+
+Khuyến nghị cuối luôn có governance + con người giám sát.
+
+Baseline
+
+8.07%
+
+Train rows
+
+307.5K
+
+Master cols
+
+271
+
+Policy
+
+3 vùng
+
+Home Credit Default Risk  ·  22 phút trình bày + 3 phút Q&A
+
+01 / 47
+
+## Slide 2
+
+Quy trình phân tích từ dữ liệu đến hành động
+
+Bước 1-9
+
+Phân tích rủi ro tín dụng Home Credit  ·  Deck chi tiết: 47 slide
+
+02 / 47
+
+Bước 1
+
+Hiểu kinh doanh
+
+›
+
+Bước 2
+
+Hiểu dữ liệu
+
+›
+
+Bước 3
+
+Làm sạch
+
+›
+
+Bước 4
+
+Mô tả, tương quan
+
+›
+
+Bước 5
+
+Bảng master
+
+Bước 6
+
+Bảng điều khiển
+
+›
+
+Bước 7
+
+Phân tích chẩn đoán
+
+›
+
+Bước 8
+
+Học máy
+
+›
+
+Bước 9
+
+Khuyến nghị
+
+Ý nghĩa: flow đi từ câu hỏi kinh doanh → dữ liệu → bằng chứng → hành động.
+
+›
+
+## Slide 3
+
+BƯỚC 1
+
+Hiểu bài toán kinh doanh
+
+Xác định bài toán, TARGET và tiêu chí thành công.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 4
+
+Làm sao giảm rủi ro phê duyệt sai hồ sơ vay?
+
+Bước 1
+
+Cần cân bằng giữa tăng trưởng khoản vay và kiểm soát rủi ro.
+
+Phân tích rủi ro tín dụng Home Credit  ·  Deck chi tiết: 47 slide
+
+04 / 47
+
+TARGET = 1
+
+Khách hàng gặp khó khăn thanh toán theo định nghĩa dữ liệu. KHÔNG diễn giải là chắc chắn không trả nợ.
+
+Duyệt nhanh
+
+Rà soát thêm
+
+Kiểm soát chặt
+
+Ba mức quyết định dựa trên mức độ rủi ro của hồ sơ.
+
+Duyệt nhầm khách hàng rủi ro cao → tăng tổn thất tín dụng.
+
+Từ chối nhầm khách hàng tốt → mất doanh thu và giảm trải nghiệm.
+
+DA cần tạo bằng chứng để phân bổ nguồn lực thẩm định đúng nơi.
+
+Ý nghĩa: bài toán là tối ưu quyết định rà soát, không phải thay thế hoàn toàn con người.
+
+Thành công của bài không đo bằng accuracy, mà bằng khả năng ưu tiên đúng nhóm cần rà soát.
+
+## Slide 5
+
+BƯỚC 2
+
+Hiểu dữ liệu
+
+Hiểu ERD, grain, key và độ phủ lịch sử trước khi phân tích.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 6
+
+Dữ liệu là hệ nhiều bảng
+
+Bước 2
+
+Phân tích rủi ro tín dụng Home Credit  ·  Deck chi tiết: 47 slide
+
+06 / 47
+
+application_train/test
+
+- Bảng trung tâm của project
+- Train có TARGET, test không có TARGET
+- Một dòng = một hồ sơ hiện tại
+
+bureau
+
+- Khoản vay ở tổ chức khác
+- Một dòng = một khoản bureau
+- Key: SK_ID_BUREAU
+
+previous_application
+
+- Đơn vay cũ tại Home Credit
+- Một dòng = một đơn cũ
+- Key: SK_ID_PREV
+
+bureau_balance
+
+- Monthly status của bureau
+- Một dòng = một tháng
+- Key: SK_ID_BUREAU + tháng
+
+POS_CASH_balance
+
+- Monthly POS/CASH behavior
+- Key: SK_ID_PREV + tháng
+
+installments_payments
+
+- Các kỳ/lần thanh toán
+- Trả chậm, trả thiếu
+
+credit_card_balance
+
+- Monthly credit card balance
+- Utilization, DPD
+
+1
+
+*
+
+SK_ID_CURR
+
+1
+
+*
+
+SK_ID_CURR
+
+1
+
+*
+
+SK_ID_BUREAU
+
+1
+
+*
+
+SK_ID_PREV
+
+1
+
+*
+
+SK_ID_PREV
+
+1
+
+*
+
+SK_ID_PREV
+
+Nguyên tắc đọc ERD: application là bảng 1; các bảng lịch sử là nhiều (*) và phải aggregate về SK_ID_CURR trước khi tạo MASTER TABLE.
+
+Ký hiệu: 1 → * = one-to-many
+
+Phải hiểu quan hệ trước khi phân tích.
+
+## Slide 7
+
+Một dòng cuối = một khách hàng / hồ sơ hiện tại
+
+Bước 2
+
+Sai grain sẽ làm sai KPI, bảng điều khiển và mô hình.
+
+Phân tích rủi ro tín dụng Home Credit  ·  Deck chi tiết: 47 slide
+
+07 / 47
+
+Bảng phụ
+
+Nhiều dòng
+
+›
+
+Aggregate
+
+Theo SK_ID_CURR
+
+›
+
+Bảng master
+
+Một dòng / khách
+
+›
+
+Phân tích
+
+KPI
+
+Ý nghĩa: grain là nền móng của toàn bộ bài — chọn sai thì mọi con số phía sau đều sai.
+
+## Slide 8
+
+Không phải khách hàng nào cũng có đủ lịch sử
+
+Bước 2
+
+08 / 47
+
+Train-base: các tỷ lệ này đọc trên tập huấn luyện có TARGET; thiếu lịch sử có thể là tín hiệu, không luôn là lỗi.
+
+## Slide 9
+
+BƯỚC 3
+
+Làm sạch dữ liệu
+
+Biến vấn đề dữ liệu thành quy tắc xử lý có thể truy vết.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 10
+
+3.1. Xử lý Missing Values
+
+CHIẾN LƯỢC ĐIỀN KHUYẾT DỰA TRÊN HÀNH VI VÀ LOGIC LỊCH SỬ
+
+CLEAN GÌ?
+
+DÙNG GÌ?
+
+TẠI SAO? (NGHIỆP VỤ)
+
+TÊN BẢNG (.CSV)
+
+Biến lịch sử HAS_HISTORY
+
+(Có lịch sử tín dụng hay không)
+
+Check SK_ID_CURR trong bảng phụ → flag 1/0
+
+Tách khách có lịch sử và không có lịch sử; không fill bừa.
+
+bureau, prev_app, cc_bal, inst, pos_cash
+
+Biến đếm bảng phụ
+
+(Tần suất/Số lần giao dịch cũ)
+
+Check HAS_HISTORY: có record → giữ số đếm; không record → fill 0
+
+0 lúc này nghĩa là không có sự kiện phát sinh, không phải missing thật.
+
+bureau, prev_app, inst, pos_cash
+
+Tỷ lệ / Trung bình bảng phụ
+
+(utilization, late rate, refusal rate)
+
+Check HAS_HISTORY: có history → giữ/bin giá trị; không history → nhãn "No history"
+
+Không có lịch sử ≠ tỷ lệ 0%; tránh hiểu sai người mới là rủi ro thấp.
+
+cc_bal, inst, prev_app, pos_cash
+
+Nhà ở / Tài sản
+
+(thông tin tài sản, nhà cửa)
+
+Tạo missing count + missing flag
+
+Thiếu nhiều thông tin hồ sơ là tín hiệu thin-file; không xóa hàng.
+
+application_train
+
+Hộp đen EXT_SOURCE
+
+(điểm tín dụng từ tổ chức ngoài)
+
+Giữ NaN; khi model thì thêm missing flag / impute trong pipeline
+
+Điểm ngoài bị thiếu có ý nghĩa; impute bừa làm méo phân phối.
+
+application_train
+
+Tài chính ít missing
+
+(thu nhập, khoản vay, trả góp)
+
+EDA giữ số gốc; model mới impute median sau khi split
+
+Tránh rò rỉ dữ liệu: không lấy median toàn data trước train/valid.
+
+application_train
+
+Nghề nghiệp OCCUPATION_TYPE
+
+(thông tin công việc)
+
+Missing/XNA → nhóm "Unknown"; thêm flag nếu cần
+
+Không khai báo nghề là một trạng thái có nghĩa, không nên xóa.
+
+application_train
+
+Khuyết cực đoan >95%
+
+Drop hoặc loại khỏi main model nếu không có giá trị nghiệp vụ
+
+Quá loãng làm nhiễu thống kê/model; rule phải ghi vào cleaning_rules.
+
+previous_app
+
+"Em không fill cho xong để đẹp đồ thị. Em biến Missing thành thông tin tường minh giúp radar bắt nợ xấu chuẩn hơn."
+
+## Slide 11
+
+3.2. Xử lý Special Values
+
+LÀM SẠCH MÃ LỖI HỆ THỐNG VÀ BẢO TOÀN LOGIC THỜI GIAN
+
+CLEAN GÌ?
+
+DÙNG GÌ?
+
+TẠI SAO? (NGHIỆP VỤ)
+
+TÊN BẢNG (.CSV)
+
+Lỗi 1000 năm (365243)
+
+Flag + Fillna (NaN)
+
+Mã Nghỉ hưu; xóa số dị thường bảo vệ toán học.
+
+application_train
+
+Lỗi 1000 năm (Sub-table)
+
+Fillna (NaN)
+
+Dọn rác bảng phụ; dọn đường cho Step 5 Aggregate.
+
+previous_app
+
+Ngày cập nhật nợ > 0
+
+Capping (0)
+
+Lỗi xuyên không; ép về 0 (Mới cập nhật hôm nay).
+
+bureau
+
+Ngày đáo hạn > 0
+
+Flag + Keep số (+)
+
+Nghiệp vụ đúng: Khoản vay ngoài vẫn đang chạy.
+
+bureau
+
+Chữ lạ  XNA, XAP
+
+Category (Keep)
+
+Tôn trọng nhãn hệ thống; AI tự băm nhánh rủi ro.
+
+application, prev
+
+Trạng thái  C, X
+
+Category (Keep)
+
+C=Tất toán nợ rất uy tín; cấm ép số làm mất tín hiệu.
+
+bureau_balance
+
+"Hệ thống mã hóa nhiều trạng thái qua con số lỗi. Em bóc tách chúng thành cờ hiệu để AI không bị 'ngáo' toán học."
+
+## Slide 12
+
+3.3. Xử lý Outliers
+
+KIỂM SOÁT GIÁ TRỊ CỰC ĐOAN VÀ RADAR BÁO ĐỘNG ĐỎ
+
+CLEAN GÌ?
+
+DÙNG GÌ?
+
+TẠI SAO? (NGHIỆP VỤ)
+
+TÊN BẢNG (.CSV)
+
+Thu nhập/Khoản vay khủng
+
+Binning P95, P99
+
+Nén số thô về rõ danh mục để AI không méo trục dự báo.
+
+application_train
+
+Hạn mức thẻ = 0 đồng
+
+Safe Div + Flag
+
+Thẻ bị đóng băng; chặn lỗi sập code (chia cho số 0).
+
+credit_card_bal
+
+Tiền nợ ngoài vượt gốc
+
+Flag báo động đỏ
+
+Phạt/lãi trùm gốc; radar bắt nợ xấu cực nhạy cho ML.
+
+bureau
+
+Ngày đóng tiền âm sâu
+
+Winsorization
+
+Khử nhiễu lịch sử xa xưa (14 năm) để tính xu hướng.
+
+install_payments
+
+"Outlier trong Credit Risk là tín hiệu rủi ro, không phải rác. Em dùng cờ hiệu và phân nhóm để mô hình hóa ca cá biệt."
+
+## Slide 13
+
+BƯỚC 4
+
+Thống kê mô tả và tương quan
+
+Mô tả phân phối, tương quan và default rate theo nhóm.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 14
+
+BƯỚC 4: THỐNG KÊ MÔ TẢ
+
+PHÂN TÍCH SPOTLIGHT - ĐẦY ĐỦ 14 CHỈ SỐ THỐNG KÊ
+
+## Slide 15
+
+DESCRIPTIVE ANALYTICS SPOTLIGHT
+
+4.1. Thông số thống kê - Biến tài chính
+
+STATISTIC
+
+INCOME
+
+CREDIT
+
+ANNUITY
+
+GOODS PRICE
+
+Count
+
+307.5K
+
+307.5K
+
+307.5K
+
+307.2K
+
+Mean
+
+168.8K
+
+599.0K
+
+27.1K
+
+538.4K
+
+Standard Error
+
+427.6
+
+725.8
+
+26.14
+
+666.5
+
+Median
+
+147.2K
+
+513.5K
+
+24.9K
+
+450.0K
+
+Mode
+
+135.0K
+
+450.0K
+
+9.0K
+
+450.0K
+
+Standard Deviation
+
+237.1K
+
+402.5K
+
+14.5K
+
+369.4K
+
+Sample Variance
+
+56.23B
+
+162.00B
+
+210.07M
+
+136.49B
+
+Kurtosis
+
+191.8
+
+1.934
+
+7.707
+
+2.432
+
+Skewness
+
+391.6
+
+1.235
+
+1.580
+
+1.349
+
+Range
+
+116.97M
+
+4.00M
+
+256.4K
+
+4.01M
+
+Minimum
+
+25.6K
+
+45.0K
+
+1.6K
+
+40.5K
+
+Maximum
+
+117.0M
+
+4.05M
+
+258.0K
+
+4.05M
+
+Sum
+
+51.91B
+
+184.21B
+
+8.34B
+
+165.41B
+
+Confidence Level 95%
+
+838.1
+
+1.4K
+
+51.23
+
+1.3K
+
+●
+
+Phân tích tài chính: Thu nhập bị lệch phải cực đoan (Skewness = 391.6) do nhóm khách hàng siêu giàu kéo lệch trục.
+→ Ta ưu tiên sử dụng Median (147.2K) làm thước đo chuẩn để Dashboard phản ánh đúng thực tế của số đông khách hàng bình dân.
+
+## Slide 16
+
+DESCRIPTIVE ANALYTICS SPOTLIGHT
+
+4.2. Thông số thống kê - Hồ sơ & Điểm ngoài
+
+STATISTIC
+
+AGE (YEARS)
+
+CREDIT/INCOME
+
+EXT_SOURCE_2
+
+EXT_SOURCE_3
+
+Count
+
+307.5K
+
+307.5K
+
+306.8K
+
+246.5K
+
+Mean
+
+43.91
+
+3.95
+
+0.514
+
+0.510
+
+Standard Error
+
+0.02
+
+0.005
+
+0.0003
+
+0.0004
+
+Median
+
+43.12
+
+3.26
+
+0.565
+
+0.535
+
+Mode
+
+37.44
+
+3.00
+
+0.650
+
+0.500
+
+Standard Deviation
+
+11.95
+
+2.69
+
+0.19
+
+0.19
+
+Sample Variance
+
+142.8
+
+7.25
+
+0.036
+
+0.036
+
+Kurtosis
+
+-1.049
+
+4.75
+
+-0.269
+
+-0.643
+
+Skewness
+
+0.12
+
+1.836
+
+-0.793
+
+-0.409
+
+Range
+
+48.57
+
+40.24
+
+0.85
+
+0.89
+
+Minimum
+
+20.50
+
+0.004
+
+0.0000
+
+0.0005
+
+Maximum
+
+69.07
+
+40.00
+
+0.855
+
+0.896
+
+Sum
+
+13.50M
+
+1.22M
+
+157.8K
+
+125.9K
+
+Confidence Level 95%
+
+0.04
+
+0.009
+
+0.0007
+
+0.0008
+
+⌁
+
+Phân tích Điểm rủi ro: Bộ ba EXT_SOURCE mang tương quan mạnh nhất.
+Hệ số Skewness âm cho thấy tệp khách hàng nợ xấu (Target=1) thường bị kéo sấp điểm uy tín về vùng thấp từ 0.3 - 0.4.
+
+## Slide 17
+
+DESCRIPTIVE ANALYTICS SPOTLIGHT
+
+4.3. Thông số thống kê - Lịch sử nợ ngoài
+
+STATISTIC
+
+BUREAU LOANS
+
+ACTIVE BUREAU
+
+DEBT/CREDIT
+
+REFUSAL RATE
+
+Count
+
+263.5K
+
+263.5K
+
+262.4K
+
+291.1K
+
+Mean
+
+5.56
+
+2.06
+
+0.28
+
+11.09%
+
+Standard Error
+
+0.008
+
+0.003
+
+0.0008
+
+0.0003
+
+Median
+
+4.00
+
+2.00
+
+0.21
+
+0.00%
+
+Mode
+
+1.00
+
+1.00
+
+0.00
+
+0.00%
+
+Standard Deviation
+
+4.38
+
+1.79
+
+0.45
+
+0.18
+
+Sample Variance
+
+19.2
+
+3.22
+
+0.20
+
+0.03
+
+Kurtosis
+
+6.39
+
+3.38
+
+409.5
+
+2.44
+
+Skewness
+
+1.82
+
+1.40
+
+-224.03
+
+1.72
+
+Range
+
+116.0
+
+32.0
+
+1,000.0
+
+100%
+
+Minimum
+
+1.0
+
+0.0
+
+-175.3
+
+0.0%
+
+Maximum
+
+116.0
+
+32.0
+
+Nợ > Gốc
+
+100%
+
+Sum
+
+1.47M
+
+541.9K
+
+74.1K
+
+32.3K
+
+Confidence Level 95%
+
+0.015
+
+0.006
+
+0.003
+
+0.0007
+
+↻
+
+Phân tích lịch sử: Tỷ lệ nợ vượt gốc vay (Skewness âm -224) và tỷ lệ bị từ chối cũ (11.09%) bộc lộ bản chất rủi ro quá khứ mạnh nhất.
+→ Đây là bằng chứng quan trọng giúp Dashboard chỉ mặt đặt tên nhóm khách hàng cần rà soát thủ công kỹ lưỡng.
+
+## Slide 18
+
+DESCRIPTIVE ANALYTICS SPOTLIGHT
+
+4.4. Thông số thống kê - Hành vi thanh toán
+
+STATISTIC
+
+LATE PAY RATE
+
+UNDERPAY RATE
+
+POS DPD RATE
+
+CC UTILIZATION
+
+Count
+
+291.6K
+
+291.6K
+
+289.4K
+
+86.0K
+
+Mean
+
+7.58%
+
+8.40%
+
+2.16%
+
+32.7%
+
+Standard Error
+
+0.0002
+
+0.0003
+
+0.0001
+
+0.001
+
+Median
+
+1.93%
+
+0.00%
+
+0.00%
+
+25.3%
+
+Mode
+
+0.00%
+
+0.00%
+
+0.00%
+
+0.00%
+
+Standard Deviation
+
+0.116
+
+0.150
+
+0.080
+
+0.325
+
+Sample Variance
+
+0.013
+
+0.022
+
+0.006
+
+0.106
+
+Kurtosis
+
+5.95
+
+6.11
+
+6.58
+
+-1.028
+
+Skewness
+
+2.16
+
+2.38
+
+6.58
+
+0.56
+
+Range
+
+1.00
+
+1.00
+
+1.00
+
+2.22
+
+Minimum
+
+0.00
+
+0.00
+
+0.00
+
+0.00
+
+Maximum
+
+1.00
+
+1.00
+
+Đỉnh nợ xấu
+
+Vượt hạn mức
+
+Sum
+
+22.1K
+
+24.5K
+
+6.3K
+
+28.1K
+
+Confidence Level 95%
+
+0.0004
+
+0.0005
+
+0.0003
+
+0.0002
+
+▰
+
+Phân tích hành vi: Kỷ luật thanh toán (Late Payment Rate 7.58%) là nhóm biến hành vi "sát sườn" nhất.
+→ Dữ liệu này giúp Dashboard cập nhật trạng thái rủi ro khách hàng theo thời gian thực để ra lệnh nhắc nợ kịp thời.
+
+## Slide 19
+
+Tương quan giúp nhận diện tín hiệu ban đầu
+
+Bước 4
+
+TARGET là 0/1. Correlation matrix dùng Spearman correlation; slide chọn 16 biến đại diện từ 271 biến để bám 4 nhóm rủi ro chính.
+
+Các điểm chính
+
+Biến
+
+Corr
+
+Ý nghĩa
+
+EXT3
+
+-0.17
+
+Điểm ngoài cao => default thấp hơn
+
+EXT2
+
+-0.15
+
+Tín hiệu âm rõ với TARGET
+
+CC util
+
++0.13
+
+Dùng hạn mức thẻ cao => rủi ro cao
+
+Refusal
+
++0.07
+
+Từng bị từ chối nhiều => rủi ro cao
+
+Late pay
+
++0.06
+
+Trả trễ nhiều => rủi ro cao
+
+Debt/Credit
+
++0.05
+
+Áp lực nợ bureau cao hơn
+
+Kết luận: external score có tương quan âm rõ nhất với TARGET. Các biến hành vi thanh toán và lịch sử từ chối có tương quan dương. Bảng cũng giúp phát hiện các cụm biến liên quan nhau trước khi sang diagnostic và ML.
+
+Phân tích rủi ro tín dụng Home Credit
+
+1/1
+
+## Slide 20
+
+Chia nhóm giúp kinh doanh hiểu mẫu hình rõ hơn
+
+Bước 4
+
+Không phải quan hệ nào cũng tuyến tính.
+
+Phân tích rủi ro tín dụng Home Credit  ·  Deck chi tiết: 47 slide
+
+20 / 47
+
+Đọc theo bin
+
+Tuổi trẻ hơn → tỷ lệ khó khăn thanh toán cao hơn.
+
+EXT_SOURCE thấp là vùng rủi ro cao hơn.
+
+Credit / thu nhập có mẫu hình không đơn giản tuyến tính.
+
+Baseline để so sánh là 8.07%. Nên các bin cao hơn baseline là nhóm cần chú ý
+
+Ý nghĩa: biểu đồ theo bin dễ thuyết phục kinh doanh hơn một hệ số tương quan đơn lẻ.
+
+## Slide 21
+
+BƯỚC 5
+
+Tạo bảng master và đặc trưng
+
+Aggregate dữ liệu lịch sử về một bảng master cấp hồ sơ.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 22
+
+Từ bảng lịch sử đến bảng master cấp khách hàng
+
+Bước 5
+
+Phân tích rủi ro tín dụng Home Credit  ·  Deck chi tiết: 47 slide
+
+22 / 47
+
+Step 5 - Tạo MASTER TABLE đúng grain
+
+Raw / Cleaned Application
+
+application_train/test
+1 row = current application
+
+↓
+
+Historical Tables
+
+bureau, previous_application,
+installments, POS/CASH,
+credit_card
+
+↓
+
+Aggregate Before Merge
+
+groupby SK_ID_CURR
+count / rate / sum / mean / max
+
+↓
+
+MASTER TABLE
+
+356,255 rows
+271 columns
+1 row = 1 SK_ID_CURR
+
+↓
+
+Downstream Use
+
+Power BI
+Diagnostic Analytics
+Machine Learning
+
+Full rows
+
+356,255
+
+Train
+
+307,511
+
+Test
+
+48,744
+
+Columns
+
+271
+
+Một bảng master = một nguồn sự thật cho toàn bộ pipeline phía sau.
+
+Bảng master là nguồn dữ liệu duy nhất cho Dashboard, Chẩn đoán và Học máy.
+
+## Slide 23
+
+BƯỚC 6
+
+Dashboard Power BI
+
+Biến bảng master thành các trang insight phục vụ business.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 24
+
+## Slide 25
+
+## Slide 26
+
+## Slide 27
+
+## Slide 28
+
+## Slide 29
+
+## Slide 30
+
+BƯỚC 7
+
+Phân tích chẩn đoán
+
+Kiểm chứng các pattern bằng mô hình thống kê có thể diễn giải.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 31
+
+Diagnostic: từ pattern Dashboard đến bằng chứng thống kê
+
+Bước 7
+
+Dashboard phát hiện
+
+Nhóm nào có default rate cao hơn baseline?
+
+Diagnostic kiểm tra
+
+Tín hiệu đó còn mạnh khi xét cùng các biến khác không?
+
+Kết luận các yếu tố
+
+Yếu tố nào đủ tin cậy để chuyển sang ML/policy?
+
+VIF: kiểm tra biến trùng ý nghĩa trước khi đọc Odds Ratio
+
+Biến
+
+VIF
+
+Cách xử lý
+
+AMT_CREDIT
+
+48.35
+
+Không đọc hệ số raw riêng; ưu tiên ratio/bin
+
+AMT_GOODS_PRICE
+
+39.09
+
+Không diễn giải cùng lúc với AMT_CREDIT
+
+Credit/Income Ratio
+
+12.29
+
+Giữ dạng nhóm/bin vì có ý nghĩa business
+
+Annuity/Income Ratio
+
+8.86
+
+Theo dõi; dưới 10 nhưng gần ngưỡng
+
+AMT_ANNUITY
+
+7.90
+
+Theo dõi; không highlight OR riêng
+
+Underpayment Rate
+
+3.08
+
+VIF thấp, diễn giải ổn định hơn
+
+Late Payment Rate
+
+3.04
+
+VIF thấp, dùng làm tín hiệu hành vi
+
+Kết luận: các biến tài chính bị trùng ý nghĩa mạnh, nên không đọc OR của biến tiền tệ thô; phần Diagnostic ưu tiên ratio/bin và các biến hành vi có VIF thấp hơn.
+
+## Slide 32
+
+Chọn mô hình Diagnostic: M4 là bản chính
+
+Bước 7
+
+M4 gồm 4 nhóm biến: hồ sơ khách hàng, khả năng chi trả, lịch sử tín dụng và hành vi thanh toán. Đây là bản đủ để kiểm chứng Dashboard
+
+TARGET = 1 là khách hàng gặp khó khăn thanh toán/default.
+
+TARGET = 1 là khách hàng gặp khó khăn thanh toán/default.
+
+## Slide 33
+
+M4 - Mô hình Logistic giải thích rủi ro
+
+Bước 7
+
+Bảng này dùng để nói model Diagnostic chính hoạt động ra sao, không phải để cạnh tranh với ML ở Step 8.
+
+Chỉ số
+
+Kết quả M4
+
+Ý nghĩa
+
+N train
+
+307,511
+
+Chạy trên train vì train có TARGET
+
+Số tham số
+
+72
+
+Đủ các nhóm biến chính từ dashboard
+
+ROC-AUC
+
+0.685
+
+Phân biệt rủi ro ở mức phù hợp cho diagnostic
+
+PR-AUC
+
+0.169
+
+Cao hơn baseline TARGET 8.07% (Cao hơn baseline ~2.1 lần)
+
+Brier score
+
+0.0713
+
+Sai số xác suất thấp hơn baseline (baseline/null khoảng 0.0742)
+
+Lift@10
+
+2.53x
+
+Top 10% rủi ro cao gấp 2.53 lần baseline
+
+Top 10% default
+
+20.42%
+
+Nhóm score cao nhất có default rate 20.42%
+
+Baseline default
+
+8.07%
+
+Mốc so sánh toàn bộ Step 7
+
+Pseudo R2
+
+0.060
+
+Mức giải thích vừa phải.
+
+Kết luận: M4 không phải model dự đoán cuối, mà là model giải thích; Lift@10 = 2.53x và Top10 default = 20.42% cho thấy model gom được nhóm rủi ro cao hơn baseline 8.07%.
+
+## Slide 34
+
+Odds Ratio: driver rủi ro được xác nhận
+
+Bước 7
+
+Sau khi kiểm soát nhiều yếu tố cùng lúc, các tín hiệu về lịch sử tín dụng và hành vi thanh toán vẫn mạnh nhất.
+
+Kết luận: driver mạnh nhất nằm ở lịch sử tín dụng xấu và hành vi thanh toán căng thẳng; đây là bằng chứng để Step 8 chuyển sang xếp hạng rủi ro bằng ML.
+
+## Slide 35
+
+BƯỚC 8
+
+Học máy và chính sách ba vùng
+
+Chuyển insight thành điểm ưu tiên rà soát và policy ba vùng.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 36
+
+Học máy dùng để xếp hạng rủi ro, không thay thế quyết định tín dụng
+
+Bước 8
+
+Sau Diagnostic, mục tiêu là chuyển các tín hiệu rủi ro thành risk score để ưu tiên hồ sơ cần thẩm định.
+
+Đầu vào
+
+Train
+
+307,511
+
+hồ sơ có TARGET
+
+Default
+
+8.07%
+
+lớp hiếm
+
+Features
+
+271
+
+sau master table
+
+Test
+
+48,744
+
+không có TARGET
+
+Step 8 trả lời câu hỏi gì?
+
+Mô hình nào xếp hạng rủi ro tốt nhất trên dữ liệu tabular?
+
+Risk score có chuyển thành chính sách rà soát được không?
+
+Model có bị lệ thuộc vào biến nhạy cảm hoặc proxy bias không?
+
+Kết quả có đủ ổn định để dùng như công cụ hỗ trợ vận hành không?
+
+Kết luận slide: ML không nhằm thay người duyệt vay; ML giúp xếp hồ sơ rủi ro cao lên trước để đội thẩm định dùng thời gian hiệu quả hơn.
+
+## Slide 37
+
+Pipeline học máy được thiết kế để tránh target leakage
+
+Bước 8
+
+Điểm quan trọng nhất trước khi nói performance: validation không được tham gia tạo feature có TARGET.
+
+1. Split trước
+
+Tách fit / calibration / validation trước khi target encoding
+
+→
+
+2. OOF encoding
+
+Encoding trong từng fold, tránh dùng TARGET của validation
+
+→
+
+3. Calibration
+
+Hiệu chỉnh score để đọc gần giống xác suất
+
+→
+
+4. Stability
+
+Kiểm tra OOF, PSI và validation-test shift
+
+Fit train
+
+196,805
+
+default 7.75%
+
+Calibration
+
+49,202
+
+default 7.75%
+
+Validation
+
+61,504
+
+default 9.37%
+
+OOF AUC
+
+0.7978
+
+leak-free 5-fold
+
+Val AUC
+
+0.7907
+
+gần OOF
+
+Kết luận slide: OOF AUC 0.7978 và validation AUC 0.7907 khá gần nhau, nên không có dấu hiệu performance bị thổi phồng mạnh do leakage.
+
+## Slide 38
+
+So sánh nhiều mô hình để chọn hướng thực dụng
+
+Bước 8
+
+Tree boosting thắng rõ trên dữ liệu tabular; ensemble gần như không hơn LightGBM nên không nên làm phức tạp hóa.
+
+Benchmark ROC-AUC
+
+LightGBM v3
+
+0.7907
+
+Weighted ensemble
+
+0.7907
+
+XGBoost v3
+
+0.7883
+
+CatBoost v3
+
+0.7871
+
+Logistic
+
+0.7745
+
+Scorecard
+
+0.7718
+
+Đọc kết quả
+
+LightGBM v3: ROC-AUC 0.7907, PR-AUC 0.3127, Lift@10 3.66x.
+
+Weighted ensemble: AUC tương đương, không tạo thêm giá trị rõ.
+
+Logistic/Scorecard thấp hơn nhưng hữu ích để giải thích.
+
+Không dùng accuracy vì TARGET=1 chỉ khoảng 8%.
+
+Kết luận slide: chọn LightGBM là champion thực dụng — mạnh, ổn định và dễ vận hành hơn một ensemble gần như không cải thiện.
+
+## Slide 39
+
+Mô hình xếp hạng rủi ro tốt hơn baseline rõ rệt
+
+Bước 8
+
+Chỉ số được chọn theo bài toán mất cân bằng: ưu tiên ranking, precision/recall vùng rủi ro và calibration.
+
+ROC-AUC
+
+0.7907
+
+khả năng xếp hạng
+
+PR-AUC
+
+0.3128
+
+tốt hơn baseline hiếm
+
+KS
+
+0.436
+
+tách hai nhóm
+
+Brier
+
+0.0753
+
+calibration tốt hơn raw
+
+Lift@10
+
+3.64x
+
+top 10% rủi ro cao
+
+Vì sao không dùng Accuracy?
+
+Nếu phần lớn khách hàng không default, model đoán toàn 0 vẫn có accuracy cao.
+
+Credit risk cần biết top rủi ro là ai, không chỉ tổng số dự đoán đúng.
+
+Lift@10
+
+Top 10% hồ sơ theo score có tỷ lệ TARGET=1 cao hơn khoảng 3.64 lần baseline.
+
+Đây là lý do model phù hợp để ưu tiên thẩm định.
+
+Kết luận slide: model không chỉ đẹp ở AUC; model thật sự có ích vì gom được nhóm rủi ro cao hơn baseline nhiều lần.
+
+## Slide 40
+
+Three-way decision: biến score thành hành động business
+
+Bước 8
+
+Rà soát khoảng 30% hồ sơ điểm cao có thể bắt khoảng 68% ca TARGET=1 trên validation base 9.37%.
+
+Xanh
+xử lý nhanh
+
+70.44%
+
+Vàng
+rà soát
+
+19.55%
+
+Đỏ
+kiểm soát chặt
+
+10.01%
+
+Tỷ trọng hồ sơ theo vùng
+
+Default rate theo vùng
+
+Xanh
+
+4.27%
+
+Vàng
+
+15.92%
+
+Đỏ
+
+32.50%
+
+9.37%
+
+HERO MESSAGE
+
+Review 30% hồ sơ điểm cao
+→ bắt khoảng 68% ca có vấn đề.
+
+Không tự động từ chối.
+Chỉ ưu tiên nguồn lực thẩm định.
+
+Kết luận slide: giá trị business lớn nhất của ML là phân tầng hành động — xanh xử lý nhanh, vàng rà soát, đỏ kiểm soát chặt.
+
+## Slide 41
+
+Governance: bỏ biến nhạy cảm gần như không mất AUC, nhưng gap vẫn còn
+
+Bước 8
+
+Đây là phát hiện quan trọng: bỏ occupation/organization/gender là cần, nhưng không đủ vì proxy bias vẫn tồn tại.
+
+Sensitivity performance
+
+Phiên bản
+
+ROC-AUC
+
+ΔAUC
+
+Original
+
+0.7838
+
+0
+
+Bỏ occupation/organization
+
+0.7835
+
+-0.0003
+
+Bỏ occupation/organization/gender
+
+0.7824
+
+-0.0014
+
+Fairness gap vẫn còn
+
+Nhóm
+
+Original
+
+Bỏ O/O
+
+Bỏ O/O/G
+
+Occupation
+
+0.268
+
+0.238
+
+0.229
+
+Organization
+
+0.185
+
+0.197
+
+0.180
+
+Gender
+
+0.048
+
+0.049
+
+0.030
+
+Tín hiệu nhạy cảm không biến mất hoàn toàn; model có thể học qua biến đại diện gián tiếp như thu nhập, vùng địa lý, EXT_SOURCE hoặc lịch sử tín dụng.
+
+Quy tắc vận hành: score chỉ dùng để ưu tiên rà soát; quyết định cuối cần policy, compliance và con người giám sát.
+
+Kết luận slide: model tốt chưa đủ — credit model phải quản trị được rủi ro pháp lý, đạo đức và proxy bias.
+
+## Slide 42
+
+Explainability: model học từ điểm nguồn ngoài, khả năng chi trả và lịch sử
+
+Bước 8
+
+Feature importance giúp nối kết quả ML ngược lại Dashboard và Diagnostic, đồng thời chỉ ra điểm cần governance.
+
+SHAP global - top signals
+
+V3_EXT_SOURCE_MEAN
+
+0.129
+
+V3_ANNUITY_CREDIT_RATIO
+
+0.086
+
+ORGANIZATION_TYPE
+
+0.076
+
+EXT_SOURCE_2
+
+0.069
+
+EXT_SOURCE_3
+
+0.057
+
+AMT_ANNUITY
+
+0.058
+
+Diễn giải theo nhóm tín hiệu
+
+EXT_SOURCE: tín hiệu rất mạnh nhưng mang tính black-box.
+
+Annuity/credit ratio: phản ánh khả năng chịu gánh nặng trả góp.
+
+Bureau/payment features: nối trực tiếp với insight lịch sử và hành vi.
+
+Organization/occupation xuất hiện trong importance → cần kiểm soát governance.
+
+Điểm tốt: model không hoàn toàn tách khỏi câu chuyện DA; các nhóm tín hiệu vẫn liên kết với Dashboard và Diagnostic.
+
+Kết luận slide: Step 8 chuyển insight thành score vận hành, nhưng score phải đi kèm giải thích, monitoring và human-in-loop.
+
+## Slide 43
+
+BƯỚC 9
+
+Khuyến nghị kinh doanh
+
+Dịch kết quả phân tích thành hành động vận hành có kiểm soát.
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+Credit Risk Data Analysis · chuyển phần
+
+## Slide 44
+
+Khuyến nghị vận hành: dùng score để ưu tiên thẩm định
+
+Bước 9
+
+Step 9 trả lời câu hỏi cuối cùng: business nên làm gì với risk score, dashboard và diagnostic evidence?
+
+DUYỆT NHANH
+
+Rủi ro thấp
+
+Xử lý nhanh nếu hồ sơ qua các policy bắt buộc; vẫn giữ KYC và kiểm tra tối thiểu.
+
+70.44% hồ sơ · default 4.27%
+
+RÀ SOÁT THÊM
+
+Rủi ro trung bình
+
+Thẩm định thủ công bằng checklist: thu nhập, lịch sử tín dụng, gánh nặng trả góp.
+
+19.55% hồ sơ · default 15.92%
+
+KIỂM SOÁT CHẶT
+
+Rủi ro cao
+
+Review nghiêm ngặt; cân nhắc hạn mức, điều kiện bổ sung hoặc bước kiểm tra sâu hơn.
+
+10.01% hồ sơ · default 32.50%
+
+Driver có thể hành động: payment behavior, credit history và khả năng chi trả.
+
+Hồ sơ/demographic chỉ dùng để hiểu ngữ cảnh và monitoring fairness, không làm rule từ chối trực tiếp.
+
+Cost-benefit/ROI cần thêm LGD, profit, chi phí rà soát và approval target.
+
+Ý nghĩa: chuyển mô hình từ điểm số kỹ thuật thành chính sách vận hành có kiểm soát.
+
+## Slide 45
+
+Muốn triển khai phải theo dõi ổn định, xác suất và công bằng
+
+Bước 9
+
+Mô hình tín dụng không phải sản phẩm làm một lần; nó là quy trình vận hành cần giám sát định kỳ.
+
+Ổn định
+
+PSI / Data drift
+Phát hiện phân phối score hoặc feature lệch theo thời gian.
+
+Xác suất
+
+Calibration / Brier
+Kiểm tra điểm dự báo có còn khớp tỷ lệ thực tế không.
+
+Công bằng
+
+Subgroup gaps
+Theo dõi chênh lệch giữa các nhóm khách hàng.
+
+Vận hành
+
+Review capacity
+Đảm bảo đội thẩm định xử lý được vùng vàng/đỏ.
+
+Nếu PSI tăng cao → kiểm tra drift, recalibrate hoặc retrain.
+
+Nếu default rate theo vùng xanh/vàng/đỏ thay đổi mạnh → rà lại threshold và policy.
+
+Nếu subgroup gap vượt ngưỡng → cần compliance review, không chỉ chỉnh model.
+
+Ý nghĩa: triển khai model tín dụng phải đi kèm monitoring, calibration và fairness governance.
+
+## Slide 46
+
+Đây là hệ thống phân tích rủi ro, không chỉ là mô hình dự đoán
+
+Bước 9
+
+Dashboard phát hiện → chẩn đoán kiểm chứng → học máy xếp hạng → chính sách hành động.
+
+Dữ liệu nhiều bảng được hiểu bằng ERD, grain và coverage.
+
+Dữ liệu được clean bằng bộ quy tắc, không xử lý ad-hoc.
+
+Thống kê mô tả và tương quan xác định biến nổi bật với TARGET.
+
+Feature engineering tạo master table duy nhất cho toàn pipeline.
+
+Dashboard phát hiện pattern; Diagnostic kiểm chứng; ML thành risk score.
+
+Nhận định
+
+→
+
+Kiểm chứng
+
+→
+
+Score
+
+→
+
+Hành động
+
+→
+
+Một câu chốt: rủi ro tín dụng là tổ hợp của khả năng chi trả, lịch sử tín dụng, hành vi thanh toán và bối cảnh hồ sơ — quyết định cuối cần cả bằng chứng dữ liệu lẫn kiểm soát con người.
+
+## Slide 47
+
+CẢM ƠN THẦY/CÔ VÀ CÁC BẠN ĐÃ LẮNG NGHE
+
+Phân tích dữ liệu rủi ro tín dụng Home Credit
+
+Dashboard phát hiện pattern · Diagnostic kiểm chứng · Machine Learning xếp hạng · Business policy chuyển thành hành động
+
+Q&A

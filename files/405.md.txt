@@ -1,0 +1,9145 @@
+BÁO CÁO TỔNG HỢPPHÂN TÍCH RỦI RO TÍN DỤNG
+
+Home Credit Default Risk | Data Analyst Pipeline | Step 1 đến Step 9
+
+Ngày tạo: 06/06/2026 06:43
+
+Mục Lục
+
+Lưu ý: Nếu mục lục chưa hiện số trang, mở file bằng Microsoft Word, nhấn chuột phải vào mục lục và chọn Update Field.
+
+Tóm Tắt Điều Hành Toàn Báo Cáo
+
+Bài toán: Home Credit cần nhận diện sớm các hồ sơ có khả năng gặp khó khăn thanh toán để cân bằng giữa tăng trưởng khoản vay và kiểm soát rủi ro phê duyệt sai.
+
+Cách tiếp cận: Dự án xây pipeline từ hiểu dữ liệu nhiều bảng, làm sạch, thống kê mô tả, aggregate thành master table, dashboard Power BI, diagnostic analytics, machine learning và khuyến nghị business.
+
+Bằng chứng chính: Default risk không đến từ một biến đơn lẻ mà là tổ hợp của khả năng chi trả, lịch sử tín dụng, hành vi thanh toán, credit utilization và profile context. Dashboard phát hiện pattern, Diagnostic kiểm chứng bằng odds ratio, ML chuyển pattern thành risk score.
+
+Kết quả vận hành: Chính sách ba vùng chia khách hàng thành Green/Yellow/Red. Điểm mạnh nhất về business là nếu review khoảng 30% hồ sơ được đánh dấu Yellow/Red thì bắt được khoảng 68% ca default trên validation hard-split.
+
+Khuyến nghị: Dùng score để ưu tiên thẩm định, không auto-reject. Bản vận hành nên bỏ occupation/organization/gender vì mất AUC rất nhỏ, nhưng vẫn cần monitoring proxy bias vì fairness gap không biến mất hoàn toàn.
+
+Giới hạn: Báo cáo không tuyên bố quan hệ nhân quả, không tính ROI khi chưa có cost matrix, và không dùng test Kaggle để đánh giá vì test không có TARGET.
+
+Chương 1 — Business Understanding
+
+Vai trò trong pipeline: Bối cảnh kinh doanh, target, stakeholder, phạm vi và tiêu chí thành công.
+
+Liên kết với chương sau: Sau khi xác định business question và giới hạn sử dụng, báo cáo chuyển sang kiểm tra dữ liệu có đủ nền tảng để trả lời câu hỏi đó hay không.
+
+STEP 1 - BUSINESS UNDERSTANDING
+
+Credit Risk Data Analysis with Machine Learning Support
+
+1. Mục đích của Step 1
+
+Step 1 - Business Understanding trả lời một câu hỏi duy nhất: project này được làm để giải quyết vấn đề kinh doanh nào?
+
+Trong project Home Credit Default Risk, mục tiêu kinh doanh là hỗ trợ công ty nhận diện nhóm khách hàng có khả năng gặp khó khăn thanh toán cao hơn tại thời điểm họ nộp đơn vay. Kết quả phân tích được dùng để hỗ trợ quy trình review hồ sơ, kiểm soát rủi ro phê duyệt và đưa ra khuyến nghị quản trị rủi ro tín dụng.
+
+Step 1 không phải là nơi phân tích ERD, làm sạch dữ liệu, thống kê mô tả, tạo feature, xây dashboard hoặc chạy model. Những phần đó sẽ được thực hiện ở các bước sau. Ở đây chỉ khóa lại business problem, target, câu hỏi cần trả lời, stakeholder, success metric và các giới hạn nghiệp vụ.
+
+2. Bối cảnh kinh doanh
+
+Home Credit cung cấp khoản vay cho khách hàng. Khi một khách hàng nộp đơn vay, công ty phải cân bằng hai mục tiêu: mở rộng tín dụng để tăng doanh thu và kiểm soát rủi ro để giảm tổn thất từ các khoản vay có khả năng gặp khó khăn thanh toán.
+
+Nếu phê duyệt nhầm khách hàng rủi ro cao, công ty có thể chịu tổn thất tín dụng. Nếu từ chối nhầm quá nhiều khách hàng tốt, công ty mất doanh thu, giảm approval rate và có thể làm giảm trải nghiệm khách hàng.
+
+Vì vậy, bài toán không phải là “từ chối càng nhiều càng an toàn”. Bài toán đúng là hỗ trợ business phân biệt tốt hơn giữa nhóm rủi ro thấp, nhóm cần review thêm và nhóm rủi ro cao hơn, để nguồn lực kiểm tra hồ sơ được ưu tiên vào đúng nơi.
+
+3. Định nghĩa TARGET và giới hạn quan trọng
+
+Target chính của project là biến TARGET trong application_train.csv.
+
+TARGET = 1 đại diện cho khách hàng có payment difficulty theo định nghĩa nội bộ của Home Credit. Theo mô tả dữ liệu, khách hàng được gắn TARGET = 1 nếu họ trả chậm hơn một ngưỡng X ngày trong ít nhất một trong Y kỳ trả góp đầu tiên của khoản vay. Tuy nhiên, bộ dữ liệu không công bố chính xác X là bao nhiêu ngày và Y là bao nhiêu kỳ trả góp.
+
+Điều này rất quan trọng. Project không được phép diễn giải TARGET = 1 là “khách hàng chắc chắn không trả nợ”, “write-off”, “vỡ nợ pháp lý” hoặc “trễ 90 ngày” nếu không có bằng chứng. Cách diễn giải chính xác và an toàn hơn là: TARGET = 1 là tín hiệu khách hàng gặp khó khăn thanh toán theo quy ước của dataset.
+
+TARGET = 0 đại diện cho khách hàng không gặp payment difficulty theo định nghĩa của dataset trong khung quan sát đó. Điều này cũng không có nghĩa khách hàng chắc chắn tốt tuyệt đối trong mọi tương lai.
+
+Bảng định nghĩa TARGET:
+
+Nội dung
+
+Diễn giải chuẩn cho project
+
+TARGET = 1
+
+Khách hàng có payment difficulty theo định nghĩa nội bộ Home Credit
+
+Cách xác định
+
+Trả chậm hơn X ngày trong ít nhất một trong Y kỳ trả góp đầu tiên
+
+Giới hạn
+
+X ngày và Y kỳ không được công bố trong dataset
+
+Không nên diễn giải
+
+Không gọi là chắc chắn không trả nợ, write-off hoặc vỡ nợ pháp lý
+
+Cách gọi trong báo cáo
+
+Payment difficulty/default risk signal
+
+4. Business problem chính thức
+
+Business problem chính thức:
+
+Home Credit cần một framework phân tích dữ liệu để nhận diện các nhóm khách hàng có khả năng gặp khó khăn thanh toán cao hơn, hiểu các yếu tố liên quan đến rủi ro đó và chuyển kết quả thành insight/recommendation hỗ trợ quy trình phê duyệt và quản trị rủi ro tín dụng.
+
+Cách viết này cố tình tránh ngôn ngữ tuyệt đối. Project không tự động kết luận khách hàng nào chắc chắn không trả nợ. Project hỗ trợ business hiểu risk pattern và ưu tiên review nhóm đáng chú ý hơn.
+
+5. Mục tiêu business và success metric
+
+Một project business understanding tốt không chỉ nêu mục tiêu, mà còn phải nói khi nào project được xem là thành công.
+
+Trong project này, thành công không chỉ là có dashboard đẹp hoặc model có AUC cao. Thành công là khi kết quả phân tích giúp business hiểu được rủi ro nằm ở đâu, yếu tố nào liên quan đến rủi ro, nhóm nào cần review kỹ hơn và trade-off giữa kiểm soát rủi ro với tăng trưởng approval rate là gì.
+
+Bảng success metric ở cấp business:
+
+Nhóm tiêu chí
+
+Success metric / tiêu chí đánh giá
+
+Ý nghĩa business
+
+Risk baseline
+
+Default rate tổng thể
+
+Biết mức rủi ro nền để so sánh segment
+
+Segment insight
+
+Default rate by segment + customer count
+
+Biết nhóm nào rủi ro cao và quy mô có đáng kể không
+
+Actionability
+
+Danh sách yếu tố actionable vs non-actionable
+
+Biết yếu tố nào có thể chuyển thành review rule hoặc monitoring
+
+Risk concentration
+
+Lift/top-risk concentration
+
+Biết risk signal có giúp ưu tiên review tốt hơn random không
+
+Decision support
+
+Risk zone / review priority
+
+Chuyển insight thành hành động vận hành
+
+Governance
+
+Không leakage, không auto-reject, không demographic hard rule
+
+Đảm bảo kết quả dùng có trách nhiệm
+
+6. Câu hỏi business gắn với hành động
+
+Các câu hỏi trong Step 1 không nên dừng ở mức mô tả. Mỗi câu hỏi cần dẫn đến một hành động business hoặc một quyết định phân tích tiếp theo.
+
+Ví dụ, câu hỏi “tỷ lệ default là bao nhiêu?” không chỉ để biết một con số tổng quan. Nó tạo baseline risk để so sánh các phân khúc. Nếu một nhóm có default rate cao gấp nhiều lần baseline, nhóm đó nên được đưa vào dashboard monitoring hoặc review logic.
+
+Tương tự, nếu credit-income ratio cao liên quan đến rủi ro, business có thể dùng nó như tín hiệu để review khả năng chi trả, thay vì chỉ nhìn loan amount tuyệt đối.
+
+Bảng câu hỏi business gắn với hành động:
+
+Câu hỏi business
+
+Hành động nếu câu trả lời có tín hiệu mạnh
+
+Default rate tổng thể là bao nhiêu?
+
+Dùng làm baseline risk để so sánh mọi nhóm
+
+Nhóm nào có default rate cao hơn?
+
+Đưa nhóm đó vào dashboard monitoring hoặc review priority
+
+Credit-income/annuity-income cao có rủi ro hơn không?
+
+Review khả năng chi trả, không chỉ nhìn số tiền vay tuyệt đối
+
+Previous refusal có liên quan đến rủi ro không?
+
+Hồ sơ có lịch sử bị từ chối nhiều lần cần kiểm tra kỹ hơn
+
+Bureau overdue/debt burden có rủi ro không?
+
+Tăng trọng số review lịch sử tín dụng ngoài
+
+Late payment/underpayment có tín hiệu không?
+
+Đưa payment behavior thành nhóm chỉ báo rủi ro chính
+
+Nhiều tín hiệu cùng lúc có làm rủi ro tăng không?
+
+Tạo risk segment để ưu tiên manual review
+
+7. Actionable vs non-actionable factors
+
+Không phải yếu tố nào có liên quan đến rủi ro cũng nên được dùng để ra quyết định.
+
+Actionable factors là các yếu tố business có thể kiểm soát, review hoặc đưa vào chính sách vận hành, ví dụ credit-income ratio, annuity-income ratio, previous refusal rate, overdue history, late payment rate, underpayment rate và credit utilization.
+
+Non-actionable hoặc sensitive factors là các yếu tố có thể hữu ích để quan sát pattern hoặc kiểm tra fairness, nhưng không nên dùng làm rule từ chối trực tiếp, ví dụ age, gender, family status hoặc một số biến demographic/profile. Nếu các biến này có tín hiệu mạnh, analyst cần diễn giải thận trọng và kiểm tra các yếu tố tài chính/hành vi đứng phía sau pattern đó.
+
+Bảng phân loại actionable và non-actionable factors:
+
+Loại yếu tố
+
+Ví dụ
+
+Cách dùng phù hợp
+
+Actionable
+
+Credit-income ratio, annuity-income ratio
+
+Dùng để review khả năng chi trả
+
+Actionable
+
+Previous refusal rate, bureau overdue
+
+Dùng để review lịch sử tín dụng
+
+Actionable
+
+Late payment, underpayment, credit utilization
+
+Dùng để đánh giá hành vi tài chính
+
+Sensitive/non-actionable
+
+Age, gender, family status
+
+Dùng để quan sát/fairness check, không dùng làm rule từ chối trực tiếp
+
+Contextual
+
+Occupation, income type, education
+
+Dùng cẩn trọng, luôn đi kèm sample size và fairness guardrail
+
+8. Stakeholder và bối cảnh sử dụng output
+
+Output của project không phục vụ một nhóm duy nhất. Mỗi stakeholder có cách dùng kết quả khác nhau, khả năng đọc kỹ thuật khác nhau và mức độ ra quyết định khác nhau.
+
+Primary decision maker trong project giả định là Credit Risk / Risk Management kết hợp với Management. Data Analyst cung cấp bằng chứng, dashboard, risk signal và khuyến nghị; quyết định chính sách cuối cùng thuộc business owner và risk governance.
+
+Điểm quan trọng là không phải stakeholder nào cũng cần p-value, odds ratio hoặc SHAP. Management cần thông điệp ngắn gọn và trade-off. Credit Risk Team có thể cần diagnostic result. BI Team cần metric/dashboard. Loan Approval Team cần nhóm nào nên review.
+
+Bảng stakeholder context:
+
+Stakeholder
+
+Vai trò
+
+Output cần
+
+Tần suất/format
+
+Mức kỹ thuật
+
+Credit Risk Team
+
+Primary analytical user
+
+Risk driver, segment, odds/lift
+
+Report + dashboard
+
+Hiểu metric/model cơ bản
+
+Loan Approval Team
+
+Operational user
+
+Review priority, warning flags
+
+Dashboard/summary
+
+Không cần p-value sâu
+
+Management
+
+Decision sponsor
+
+Risk-return trade-off, recommendation
+
+Executive report
+
+Cần thông điệp ngắn gọn
+
+Data/BI Team
+
+Dashboard owner
+
+Metric definition, data table
+
+Power BI/dashboard
+
+Technical
+
+Product/Strategy
+
+Growth/risk balance
+
+Segment insight, affordability pattern
+
+Business summary
+
+Business-oriented
+
+9. Trade-off và constraint trong credit risk
+
+Credit risk luôn có trade-off giữa false negative và false positive.
+
+False negative là trường hợp khách hàng thực sự rủi ro nhưng hệ thống không phát hiện, dẫn đến phê duyệt nhầm. False positive là trường hợp khách hàng tốt nhưng bị đánh dấu rủi ro, dẫn đến từ chối nhầm hoặc review không cần thiết.
+
+Không thể chọn threshold hoặc policy chỉ dựa trên một metric như recall hoặc accuracy. Nếu bắt được nhiều khách hàng default hơn nhưng từ chối nhầm quá nhiều khách hàng tốt, business có thể mất doanh thu và giảm approval rate. Ngược lại, nếu quá nới lỏng, default loss có thể tăng.
+
+Vì dataset không cung cấp cost matrix, project không thể tính chính xác expected loss hoặc ROI. Do đó, recommendation nên ở mức hỗ trợ ưu tiên review và trình bày các kịch bản risk-return, không biến model thành hệ thống tự động từ chối.
+
+Bảng trade-off và constraint:
+
+Decision issue
+
+Ý nghĩa
+
+Cách project xử lý
+
+False Negative
+
+Duyệt nhầm khách hàng rủi ro
+
+Báo cáo recall/lift/top-risk concentration
+
+False Positive
+
+Đánh dấu nhầm khách hàng tốt
+
+Theo dõi approval impact/manual review volume
+
+Risk vs Growth
+
+Siết rủi ro có thể giảm approval
+
+Trình bày scenario thay vì chọn một ngưỡng cứng
+
+No cost matrix
+
+Không có chi phí cụ thể cho từng lỗi
+
+Không tính ROI tuyệt đối, chỉ hỗ trợ review priority
+
+Governance
+
+Không dùng model làm quyết định cuối
+
+Human review và business approval là bắt buộc
+
+10. Out-of-scope và giới hạn business
+
+Để tránh overclaim, project cần nêu rõ những gì không làm trong phạm vi này.
+
+Project không thay thế quy trình phê duyệt tín dụng cuối cùng của Home Credit. Project không xây hệ thống quyết định tự động reject/approve khách hàng. Project không khẳng định quan hệ nhân quả nếu chỉ dựa trên EDA hoặc regression quan sát. Project không sử dụng biến demographic nhạy cảm như một rule từ chối trực tiếp.
+
+Project cũng không có thông tin chi phí cụ thể của từng loại lỗi quyết định, ví dụ chi phí duyệt nhầm khách hàng rủi ro và chi phí từ chối nhầm khách hàng tốt. Vì vậy, các khuyến nghị về threshold hoặc nhóm cần review phải được hiểu là hỗ trợ ra quyết định, không phải chính sách phê duyệt hoàn chỉnh.
+
+11. Kết luận Step 1
+
+Step 1 xác định rõ project này là một bài phân tích rủi ro tín dụng theo hướng business-first. Câu hỏi khởi đầu không phải là model nào mạnh nhất, mà là Home Credit cần nhận diện và quản trị nhóm khách hàng có payment difficulty risk như thế nào.
+
+Sau Step 1, project có một nền tảng rõ ràng: TARGET được định nghĩa cẩn trọng, câu hỏi business có gắn với hành động, stakeholder được xác định, success metric không chỉ là metric kỹ thuật và các giới hạn business đã được nêu rõ. Đây là nền tảng để các bước tiếp theo phân tích dữ liệu, làm sạch, mô tả, kiểm chứng, xây dashboard và modeling không bị lệch khỏi mục tiêu kinh doanh.
+
+Chương 2 — Data Understanding
+
+Vai trò trong pipeline: Inventory bảng, ERD, grain, relationship, coverage, data type issue và quick scan.
+
+Liên kết với chương sau: Sau khi hiểu ERD, grain và coverage, bước tiếp theo là làm sạch có kiểm soát để tránh kết luận sai từ missing, special value hoặc outlier.
+
+STEP 2 - DATA UNDERSTANDING
+
+Inventory bảng, grain, relationship, quick scan và observation window
+
+1. Mục đích của Step 2
+
+Step 2 có nhiệm vụ trả lời câu hỏi: dữ liệu hiện có gồm những bảng nào, mỗi bảng đại diện cho thực thể gì, một dòng trong mỗi bảng có ý nghĩa gì, các bảng liên kết với nhau bằng key nào, và rủi ro dữ liệu nào cần lưu ý trước khi chuyển sang cleaning.
+
+Ranh giới của Step 2 rất quan trọng. Ở bước này ta chưa sửa dữ liệu, chưa tạo feature cuối, chưa kết luận business từ thống kê mô tả. Quick quality scan chỉ nhằm nhận diện vấn đề sơ bộ để Step 3 xử lý chính thức. Điều này giúp project không nhảy vào clean khi chưa hiểu cấu trúc dữ liệu.
+
+2. Data inventory - dữ liệu đầu vào
+
+Home Credit là bộ dữ liệu nhiều bảng. Bảng application_train/test là trung tâm của bài toán, còn các bảng còn lại là lịch sử tín dụng, lịch sử vay, hành vi thanh toán hoặc mô tả biến. Inventory giúp xác định file nào bắt buộc, file nào hỗ trợ và file nào sẽ đi vào các bước sau.
+
+File
+
+Số dòng
+
+Số cột
+
+Vai trò trong project
+
+application_train
+
+307,511
+
+122
+
+Bảng chính train, có TARGET
+
+application_test
+
+48,744
+
+121
+
+Bảng chính test, không có TARGET
+
+bureau
+
+1,716,428
+
+17
+
+Khoản vay ở tổ chức khác
+
+bureau_balance
+
+27,299,925
+
+3
+
+Monthly status của khoản vay bureau
+
+previous_application
+
+1,670,214
+
+37
+
+Đơn vay cũ tại Home Credit
+
+installments_payments
+
+13,605,401
+
+8
+
+Lịch sử thanh toán từng kỳ
+
+POS_CASH_balance
+
+10,001,358
+
+8
+
+Monthly POS/CASH balance
+
+credit_card_balance
+
+3,840,312
+
+23
+
+Monthly credit card balance
+
+HomeCredit_columns_description
+
+219
+
+5
+
+Data dictionary
+
+sample_submission
+
+48,744
+
+2
+
+Mẫu submission Kaggle
+
+3. ERD và vai trò quan hệ giữa các bảng
+
+ERD cho thấy application_train/test giữ vai trò bảng trung tâm. Các bảng lịch sử nối về khách hàng qua SK_ID_CURR, hoặc nối qua khoản vay cũ bằng SK_ID_PREV/SK_ID_BUREAU. Điểm cần nắm là hầu hết bảng phụ không cùng cấp độ với application, vì chúng chứa nhiều dòng lịch sử cho cùng một khách hàng.
+
+4. Grain - một dòng trong mỗi bảng đại diện cho gì?
+
+Grain là cấp độ quan sát của một dòng dữ liệu. Đây là phần quan trọng nhất của Step 2. Nếu không xác định grain, việc merge bảng có thể làm nhân bản khách hàng và làm sai toàn bộ KPI. Project này cần giữ nguyên tắc: bảng cuối phục vụ dashboard, diagnostic và ML phải có một dòng cho một SK_ID_CURR.
+
+Bảng
+
+Một dòng đại diện cho
+
+Key/grain chính
+
+application_train
+
+Một hồ sơ vay hiện tại trong train
+
+SK_ID_CURR
+
+application_test
+
+Một hồ sơ vay hiện tại trong test
+
+SK_ID_CURR
+
+bureau
+
+Một khoản vay cũ ở tổ chức khác
+
+SK_ID_BUREAU
+
+bureau_balance
+
+Một tháng trạng thái của một khoản bureau
+
+SK_ID_BUREAU + MONTHS_BALANCE
+
+previous_application
+
+Một đơn vay cũ tại Home Credit
+
+SK_ID_PREV
+
+installments_payments
+
+Một kỳ hoặc một lần thanh toán
+
+SK_ID_PREV + kỳ thanh toán
+
+POS_CASH_balance
+
+Một tháng trạng thái POS/CASH
+
+SK_ID_PREV + MONTHS_BALANCE
+
+credit_card_balance
+
+Một tháng trạng thái thẻ tín dụng
+
+SK_ID_PREV + MONTHS_BALANCE
+
+5. Key và relationship
+
+Ba key chính cần ghi nhớ là SK_ID_CURR, SK_ID_PREV và SK_ID_BUREAU. SK_ID_CURR là mã khách hàng/hồ sơ hiện tại. SK_ID_PREV là mã đơn vay cũ tại Home Credit. SK_ID_BUREAU là mã khoản vay ở Credit Bureau. Việc hiểu đúng key giúp biết bảng nào join trực tiếp với application và bảng nào phải đi qua bảng trung gian.
+
+Key
+
+Ý nghĩa
+
+Xuất hiện ở đâu
+
+Vai trò
+
+SK_ID_CURR
+
+ID khách hàng/hồ sơ hiện tại
+
+application, bureau, previous_application
+
+Key cuối cần aggregate về
+
+SK_ID_PREV
+
+ID đơn vay cũ Home Credit
+
+previous_application, installments, POS/CASH, credit card
+
+Nối các bảng lịch sử nội bộ
+
+SK_ID_BUREAU
+
+ID khoản vay ngoài Home Credit
+
+bureau, bureau_balance
+
+Nối bureau với monthly bureau status
+
+6. Rủi ro cardinality khi merge thô
+
+Vấn đề không nằm ở việc có join được hay không, mà nằm ở join có giữ đúng đơn vị phân tích hay không. Một khách hàng có thể có nhiều khoản vay cũ, mỗi khoản vay có nhiều tháng trạng thái, và mỗi đơn vay cũ có nhiều kỳ thanh toán. Nếu merge trực tiếp các bảng này vào application, một khách hàng sẽ bị nhân thành nhiều dòng.
+
+Hậu quả là customer count bị phóng đại, default rate bị sai, dashboard KPI bị lệch và model học sai trọng số vì khách hàng có nhiều lịch sử được xuất hiện nhiều lần hơn. Vì vậy Step 2 đặt ra guardrail: không merge thô các bảng one-to-many vào bảng chính; mọi bảng lịch sử cần aggregate về SK_ID_CURR ở Step 5.
+
+7. Quick quality scan - nhận diện sơ bộ, không clean
+
+Quick quality scan ở Step 2 chỉ trả lời: dữ liệu có đủ để đi tiếp không và có nhóm vấn đề nào cần đưa sang Step 3 không. Các check gồm row/column count, key existence, TARGET trong train, TARGET vắng mặt trong test, coverage của bảng lịch sử, missing overview và data type issues.
+
+Check
+
+Mục đích
+
+Diễn giải trong Step 2
+
+Chuyển sang bước nào
+
+Row/column count
+
+Biết quy mô dữ liệu
+
+Dữ liệu đủ lớn, nhiều bảng, cần quản trị grain
+
+Step 3/5
+
+Key existence
+
+Đảm bảo join được
+
+SK_ID_CURR, SK_ID_PREV, SK_ID_BUREAU là key quan trọng
+
+Step 5
+
+TARGET in train
+
+Xác nhận train có nhãn
+
+Train dùng cho EDA có TARGET, diagnostic và ML validation
+
+Step 4/6/8
+
+TARGET absent in test
+
+Đúng thiết kế Kaggle
+
+Test không dùng để đánh giá model nội bộ vì không có nhãn
+
+Step 8 submission
+
+Historical coverage
+
+Biết khách hàng có lịch sử ở nguồn nào
+
+Coverage thấp có thể là thin-file, không tự động là lỗi
+
+Step 5/7
+
+Data type issues
+
+Nhận diện mã đặc biệt
+
+365243, XNA, binary flag cần kiểm tra trước khi clean
+
+Step 3
+
+8. Data type issues cần nhận diện ở Step 2
+
+Một số vấn đề trong Home Credit không xuất hiện dưới dạng null thông thường mà được mã hóa bằng giá trị đặc biệt. Nếu chỉ nhìn dtype của pandas, ta có thể tưởng rằng cột là numeric hoặc category hợp lệ, nhưng thực tế bên trong có sentinel value hoặc category kỹ thuật. Step 2 cần ghi nhận các dấu hiệu này để Step 3 xử lý có rule rõ ràng.
+
+Dataset
+
+Cột
+
+Vấn đề
+
+Số dòng
+
+Tỷ lệ
+
+Nhận xét Step 2
+
+previous_application
+
+NAME_PRODUCT_TYPE
+
+Category mã hóa XNA
+
+1,063,666
+
+63.68%
+
+Tỷ lệ XNA cao có thể phản ánh trường không áp dụng, không chỉ là missing thông thường.
+
+previous_application
+
+NAME_GOODS_CATEGORY
+
+Category mã hóa XNA
+
+950,809
+
+56.93%
+
+Tỷ lệ XNA cao có thể phản ánh trường không áp dụng, không chỉ là missing thông thường.
+
+previous_application
+
+NAME_SELLER_INDUSTRY
+
+Category mã hóa XNA
+
+855,720
+
+51.23%
+
+Tỷ lệ XNA cao có thể phản ánh trường không áp dụng, không chỉ là missing thông thường.
+
+previous_application
+
+NAME_CASH_LOAN_PURPOSE
+
+Category mã hóa XNA
+
+677,918
+
+40.59%
+
+Tỷ lệ XNA cao có thể phản ánh trường không áp dụng, không chỉ là missing thông thường.
+
+previous_application
+
+NAME_PAYMENT_TYPE
+
+Category mã hóa XNA
+
+627,384
+
+37.56%
+
+Tỷ lệ XNA cao có thể phản ánh trường không áp dụng, không chỉ là missing thông thường.
+
+previous_application
+
+NAME_YIELD_GROUP
+
+Category mã hóa XNA
+
+517,215
+
+30.97%
+
+Tỷ lệ XNA cao có thể phản ánh trường không áp dụng, không chỉ là missing thông thường.
+
+previous_application
+
+NAME_PORTFOLIO
+
+Category mã hóa XNA
+
+372,230
+
+22.29%
+
+Tỷ lệ XNA cao có thể phản ánh trường không áp dụng, không chỉ là missing thông thường.
+
+application_test
+
+ORGANIZATION_TYPE
+
+Category mã hóa XNA
+
+9,274
+
+19.03%
+
+XNA là mã đặc biệt trong categorical, không nên hiểu như category business thông thường.
+
+application_test
+
+DAYS_EMPLOYED
+
+Sentinel numeric 365243
+
+9,274
+
+19.03%
+
+Không phải số ngày làm việc thật; cần nhận diện ở Step 2, xử lý ở Step 3.
+
+application_train
+
+DAYS_EMPLOYED
+
+Sentinel numeric 365243
+
+55,374
+
+18.01%
+
+Không phải số ngày làm việc thật; cần nhận diện ở Step 2, xử lý ở Step 3.
+
+• DAYS_EMPLOYED = 365243 xuất hiện 18.01% ở train và 19.03% ở test. Đây không phải số ngày làm việc thật, mà là sentinel value cần xử lý ở Step 3.
+
+• ORGANIZATION_TYPE = XNA có cùng tỷ lệ với DAYS_EMPLOYED = 365243, cho thấy nhóm này nhiều khả năng liên quan đến khách hàng không có thông tin nghề nghiệp/việc làm hợp lệ.
+
+• previous_application có nhiều cột category chứa XNA với tỷ lệ rất cao, ví dụ NAME_PRODUCT_TYPE 63.68%, NAME_GOODS_CATEGORY 56.93%, NAME_SELLER_INDUSTRY 51.23%. Đây cần được hiểu là mã đặc biệt, không nên vội xóa.
+
+• Các cột FLAG_* trong application_train/test đã được kiểm tra. Không phát hiện giá trị ngoài logic 0/1, nhưng đây vẫn là checklist bắt buộc vì binary flag sai sẽ ảnh hưởng trực tiếp tới model và dashboard.
+
+9. Historical coverage và tác động downstream
+
+Historical coverage trả lời: khách hàng có xuất hiện trong nguồn lịch sử nào hay không. Đây là thông tin rất quan trọng trước khi aggregate. Nếu một bảng có coverage thấp, các feature aggregate từ bảng đó sẽ bị null cho phần lớn khách hàng. Điều này không có nghĩa là bảng đó vô dụng, nhưng nó cần được xử lý bằng history flag và diễn giải cẩn thận.
+
+Nguồn lịch sử
+
+Coverage
+
+Tác động downstream cần ghi nhớ
+
+installment_history
+
+94.84%
+
+Coverage cao, có thể dùng mạnh cho payment behavior.
+
+previous_application
+
+94.65%
+
+Coverage cao, dùng được cho refusal/approval history.
+
+pos_cash_history
+
+94.12%
+
+Coverage cao, dùng được cho POS/CASH delinquency behavior.
+
+bureau_history
+
+85.69%
+
+Khoảng 14.31% không có bureau history; nhóm thin-file cần flag riêng.
+
+bureau_balance_history
+
+29.99%
+
+Chỉ 29.99% có monthly bureau status; khoảng 70% sẽ null khi aggregate, cần HAS_BUREAU_BALANCE_HISTORY.
+
+credit_card_history
+
+28.26%
+
+Chỉ 28.26% có credit card history; không có lịch sử thẻ không đồng nghĩa utilization = 0.
+
+• bureau_balance_history chỉ có 29.99% coverage. Nếu Step 5 tạo feature như số tháng quá hạn bureau, khoảng 70% khách hàng không có dữ liệu để tính. Cách hiểu đúng là thiếu lịch sử monthly bureau, không phải chắc chắn không quá hạn.
+
+• credit_card_history chỉ có 28.26% coverage. Feature về utilization, credit card DPD và balance chỉ phù hợp cho nhóm có lịch sử thẻ. Nhóm không có thẻ cần được đánh dấu riêng thay vì gán bừa là 0 trong mọi trường hợp.
+
+• Coverage thấp có thể là tín hiệu business: khách hàng mỏng lịch sử tín dụng có thể rủi ro theo cách khác với khách hàng có lịch sử xấu. Vì vậy Step 5 cần tạo cả feature hành vi và flag có/không có lịch sử.
+
+10. Data timeline / observation window
+
+Ngoài việc biết bảng nào có bao nhiêu dòng, Step 2 cần hiểu dữ liệu lịch sử đi xa bao lâu. Các cột MONTHS_BALANCE và DAYS_* là chỉ báo thời gian tương đối so với thời điểm application. Đây là Data Understanding thuần túy: ta chưa xử lý gì, chỉ đo observation window để biết dữ liệu lịch sử đủ sâu hay không.
+
+Bảng
+
+Cột thời gian
+
+Min hợp lệ
+
+Max hợp lệ
+
+Độ sâu xấp xỉ
+
+Ghi chú
+
+application_train
+
+DAYS_EMPLOYED
+
+-17912
+
+0
+
+49.0 năm
+
+Có sentinel 365243, không diễn giải max raw như số ngày làm việc thật.
+
+bureau
+
+DAYS_CREDIT
+
+-2922
+
+0
+
+8.0 năm
+
+Khoản vay bureau được ghi nhận xa nhất khoảng 8 năm.
+
+bureau_balance
+
+MONTHS_BALANCE
+
+-96
+
+0
+
+96.0 tháng
+
+Monthly bureau status xa nhất 96 tháng.
+
+previous_application
+
+DAYS_DECISION
+
+-2922
+
+-1
+
+8.0 năm
+
+Đơn vay cũ tại Home Credit xa nhất khoảng 8 năm.
+
+installments_payments
+
+DAYS_INSTALMENT
+
+-2922
+
+-1
+
+8.0 năm
+
+Kỳ thanh toán được lên lịch xa nhất khoảng 8 năm.
+
+installments_payments
+
+DAYS_ENTRY_PAYMENT
+
+-4921
+
+-1
+
+13.5 năm
+
+Ngày thực trả có giá trị xa hơn, cần kiểm tra ở Step 3.
+
+POS_CASH_balance
+
+MONTHS_BALANCE
+
+-96
+
+-1
+
+96.0 tháng
+
+Monthly POS/CASH history xa nhất 96 tháng.
+
+credit_card_balance
+
+MONTHS_BALANCE
+
+-96
+
+-1
+
+96.0 tháng
+
+Monthly credit-card history xa nhất 96 tháng.
+
+• bureau_balance, POS_CASH_balance và credit_card_balance đều có MONTHS_BALANCE tới khoảng 96 tháng, tức khoảng 8 năm lịch sử monthly.
+
+• bureau.DAYS_CREDIT và previous_application.DAYS_DECISION cũng có độ sâu khoảng 8 năm, nên dữ liệu đủ dài để tạo các feature lịch sử.
+
+• DAYS_EMPLOYED phải được đọc cẩn thận vì tồn tại sentinel 365243. Đây là ví dụ điển hình cho việc Step 2 cần nhận diện data type issue trước khi Step 3 clean.
+
+• DAYS_EMPLOYED có giá trị hợp lệ nhỏ nhất là -17,912, tương đương khoảng 49.04 năm làm việc. Data dictionary không đánh dấu đây là lỗi. Khi đối chiếu với tuổi khách hàng, trường hợp lớn nhất có tuổi khoảng 67.29 và bắt đầu làm việc khoảng 18.25 tuổi, nên đây có thể là một giá trị hiếm nhưng hợp lý. Vì vậy Step 2 chỉ ghi nhận là extreme value cần theo dõi; không xử lý như sentinel 365243.
+
+• Observation window giúp Step 5 tạo feature hợp lý, ví dụ all-history, recent 3/6/12 months hoặc weighted-by-recency nếu cần.
+
+11. Data dictionary và feature grouping theo business meaning
+
+Vì dữ liệu có nhiều cột, cách hiểu đúng không phải là học thuộc từng biến rời rạc. Senior DA sẽ nhóm biến theo ý nghĩa business để biết nhóm nào phục vụ câu hỏi nào. Việc grouping này cũng giúp dashboard và diagnostic analytics có cấu trúc rõ ràng hơn.
+
+Nhóm feature
+
+Ví dụ
+
+Ý nghĩa business
+
+Dùng về sau
+
+Customer profile
+
+age, education, occupation
+
+Hồ sơ khách hàng
+
+Dashboard profile, fairness guardrail
+
+Loan information
+
+credit amount, annuity, contract type
+
+Đặc điểm khoản vay hiện tại
+
+Affordability dashboard
+
+Affordability
+
+income, credit-income ratio, annuity-income ratio
+
+Khả năng chi trả
+
+Step 4/6/7
+
+External credit history
+
+bureau count, overdue, debt-credit
+
+Lịch sử tín dụng ngoài
+
+Credit history dashboard
+
+Previous application
+
+approved/refused count/rate
+
+Lịch sử đơn vay cũ
+
+Diagnostic risk drivers
+
+Payment behavior
+
+late payment, underpayment, payment ratio
+
+Hành vi trả góp
+
+Payment dashboard, ML
+
+Credit card behavior
+
+utilization, DPD
+
+Hành vi thẻ tín dụng
+
+Payment/risk dashboard
+
+History availability
+
+has bureau, has credit card
+
+Có/không có lịch sử
+
+Feature flags, missing interpretation
+
+12. Output của Step 2
+
+Sau Step 2, project có một bản đồ dữ liệu rõ ràng để đi tiếp. Những output quan trọng gồm: danh sách file, vai trò từng bảng, ERD, grain table, key relationship, cảnh báo one-to-many merge, quick quality scan, data type issue scan, historical coverage, downstream impact của coverage thấp và observation window.
+
+• Step 3 sẽ dùng quick scan này để clean null, sentinel values, XNA, outlier, wrong type và drift.
+
+• Step 5 sẽ dùng grain/key/coverage để aggregate các bảng one-to-many về SK_ID_CURR.
+
+• Step 6 dashboard sẽ dựa vào feature grouping để tổ chức các page theo profile, affordability, credit history, payment behavior và risk segment.
+
+• Step 7 và Step 8 chỉ đáng tin nếu bảng cuối giữ đúng grain một dòng cho một SK_ID_CURR.
+
+13. Kết luận Step 2
+
+Step 2 xác nhận rằng dữ liệu Home Credit là dữ liệu quan hệ nhiều bảng, nhiều grain và nhiều nguồn lịch sử. Application là bảng trung tâm, nhưng nhiều tín hiệu rủi ro quan trọng nằm ở các bảng lịch sử one-to-many. Vì vậy, điểm quan trọng nhất không phải là merge được bao nhiêu bảng, mà là giữ đúng grain và không làm sai đơn vị phân tích.
+
+So với bản trước, Step 2 V2 đã bổ sung ba điểm quan trọng: nhận diện data type issues trong quick scan, diễn giải rõ tác động của coverage thấp tới feature aggregation, và đo observation window của các bảng có chiều thời gian. Các phần này giúp Step 3 và Step 5 không bị bất ngờ khi bước vào cleaning và aggregation.
+
+Coverage đã kiểm chứng lại theo train/test/full
+
+Các tỷ lệ coverage phải luôn ghi rõ base. Dashboard và Diagnostic dùng train-base vì chỉ train có TARGET. Master table có thể báo full-base để kiểm tra engineering, nhưng không được trộn lẫn hai base khi thuyết trình.
+
+Source
+
+Train coverage
+
+Test coverage
+
+Full coverage
+
+Ghi chú diễn giải
+
+bureau_history
+
+85.69%
+
+86.82%
+
+85.84%
+
+Ổn định giữa train/test; dùng được như tín hiệu lịch sử tín dụng.
+
+bureau_balance_history
+
+29.99%
+
+86.80%
+
+37.77%
+
+Không phải lỗi flag; raw data test có bureau_balance coverage rất cao. Khi nói dashboard/diagnostic phải dùng train-base 29.99%.
+
+previous_application
+
+94.65%
+
+98.06%
+
+95.12%
+
+Coverage cao; phù hợp để tạo approval/refusal history.
+
+installment_history
+
+94.84%
+
+98.36%
+
+95.32%
+
+Coverage cao; payment behavior là nhóm tín hiệu rất quan trọng.
+
+pos_cash_history
+
+94.12%
+
+98.08%
+
+94.67%
+
+Coverage cao; dùng cho POS DPD behavior.
+
+credit_card_history
+
+28.26%
+
+34.16%
+
+29.07%
+
+Coverage thấp; feature thẻ phải đọc cùng HAS_CREDIT_CARD_HISTORY flag.
+
+Senior note: coverage asymmetry là train/test covariate shift
+
+Điểm quan trọng nhất sau khi verify coverage là: đây không phải lỗi flag, nhưng cũng không phải chuyện nhỏ. Sự khác biệt train/test ở bureau_balance là một dạng train/test covariate shift. Train chỉ có 29.99% khách hàng có bureau_balance history, trong khi test có 86.80%. Điều đó làm cho HAS_BUREAU_BALANCE_HISTORY và các BB_* features có khả năng trở thành biến phân biệt train/test. Nếu không kiểm soát, Step 8 ML có thể học pattern phù hợp với train nhưng không generalize tốt sang test.
+
+Dấu hiệu shift
+
+Train
+
+Test
+
+Ý nghĩa senior DA
+
+HAS_BUREAU_BALANCE_HISTORY positive rate
+
+29.99%
+
+86.80%
+
+Flag này gần như phân biệt train/test, không chỉ là một feature lịch sử bình thường.
+
+BB_* missing rate hàm ý
+
+~70.01% thiếu
+
+~13.20% thiếu
+
+Các feature bureau_balance có mức availability khác rất mạnh giữa train và test.
+
+previous_application coverage
+
+94.65%
+
+98.06%
+
+Test có nhiều lịch sử hơn train; shift không chỉ nằm ở bureau_balance.
+
+installment_history coverage
+
+94.84%
+
+98.36%
+
+Payment history cũng cao hơn ở test, cần kiểm tra khi dùng behavior features.
+
+pos_cash_history coverage
+
+94.12%
+
+98.08%
+
+POS/CASH history có cùng hướng shift train < test.
+
+credit_card_history coverage
+
+28.26%
+
+34.16%
+
+Credit card coverage test cao hơn train, dù mức shift nhẹ hơn bureau_balance.
+
+Code triển khai của Chương 2
+
+Các đoạn code dưới đây là snippet cốt lõi theo từng mục nhỏ trong chương, không phải dump toàn bộ script. Mục tiêu là cho người đọc thấy đoạn code nào tạo ra loại kết quả nào.
+
+2.1. Code kiểm tra file đầu vào và data registry
+
+Mục đích: Mục đích: trước khi phân tích, kiểm tra các file raw/final có tồn tại và định nghĩa grain/key của từng bảng.
+
+from pathlib import Path
+
+import pandas as pd
+
+PROJECT_ROOT = Path("<PROJECT_ROOT>")
+
+RAW_DIR = PROJECT_ROOT / "raw"
+
+DATASETS = {
+
+    "application_train": {"file": "application_train.csv", "grain": "one current application/customer", "key": "SK_ID_CURR"},
+
+    "application_test": {"file": "application_test.csv", "grain": "one current application/customer", "key": "SK_ID_CURR"},
+
+    "bureau": {"file": "bureau.csv", "grain": "one external bureau loan", "key": "SK_ID_BUREAU", "fk": "SK_ID_CURR"},
+
+    "bureau_balance": {"file": "bureau_balance.csv", "grain": "one monthly bureau status", "fk": "SK_ID_BUREAU"},
+
+    "previous_application": {"file": "previous_application.csv", "grain": "one previous application", "key": "SK_ID_PREV", "fk": "SK_ID_CURR"},
+
+    "installments_payments": {"file": "installments_payments.csv", "grain": "one installment/payment event", "fk": "SK_ID_PREV"},
+
+    "POS_CASH_balance": {"file": "POS_CASH_balance.csv", "grain": "one monthly POS/CASH status", "fk": "SK_ID_PREV"},
+
+    "credit_card_balance": {"file": "credit_card_balance.csv", "grain": "one monthly credit-card status", "fk": "SK_ID_PREV"},
+
+}
+
+inventory = []
+
+for table, meta in DATASETS.items():
+
+    path = RAW_DIR / meta["file"]
+
+    inventory.append({
+
+        "table": table,
+
+        "available": path.exists(),
+
+        "grain": meta["grain"],
+
+        "primary_key": meta.get("key", ""),
+
+        "foreign_key": meta.get("fk", ""),
+
+    })
+
+inventory_df = pd.DataFrame(inventory)
+
+display(inventory_df)
+
+2.2. Code kiểm tra grain và rủi ro merge thô
+
+Mục đích: Mục đích: đếm số dòng/khách hàng để chứng minh các bảng phụ là one-to-many, không được merge trực tiếp vào train.
+
+def grain_profile(df, table_name, customer_key="SK_ID_CURR"):
+
+    rows = len(df)
+
+    unique_customers = df[customer_key].nunique() if customer_key in df.columns else None
+
+    avg_rows_per_customer = rows / unique_customers if unique_customers else None
+
+    return {
+
+        "table": table_name,
+
+        "rows": rows,
+
+        "unique_SK_ID_CURR": unique_customers,
+
+        "avg_rows_per_customer": avg_rows_per_customer,
+
+    }
+
+profiles = [
+
+    grain_profile(application_train, "application_train"),
+
+    grain_profile(bureau, "bureau"),
+
+    grain_profile(previous_application, "previous_application"),
+
+]
+
+grain_profile_df = pd.DataFrame(profiles)
+
+display(grain_profile_df)
+
+2.3. Code tính historical coverage
+
+Mục đích: Mục đích: biết bao nhiêu khách hàng có lịch sử ở từng bảng, từ đó quyết định có cần HAS_HISTORY flag hay không.
+
+train_ids = set(application_train["SK_ID_CURR"])
+
+coverage_rows = []
+
+for table_name, df in {
+
+    "bureau": bureau,
+
+    "previous_application": previous_application,
+
+    "installments_payments": previous_application.merge(installments_payments[["SK_ID_PREV"]].drop_duplicates(), on="SK_ID_PREV"),
+
+    "POS_CASH_balance": previous_application.merge(POS_CASH_balance[["SK_ID_PREV"]].drop_duplicates(), on="SK_ID_PREV"),
+
+    "credit_card_balance": previous_application.merge(credit_card_balance[["SK_ID_PREV"]].drop_duplicates(), on="SK_ID_PREV"),
+
+}.items():
+
+    covered = df.loc[df["SK_ID_CURR"].isin(train_ids), "SK_ID_CURR"].nunique()
+
+    coverage_rows.append({
+
+        "source_table": table_name,
+
+        "covered_customers": covered,
+
+        "train_customers": len(train_ids),
+
+        "coverage_pct": covered / len(train_ids),
+
+    })
+
+coverage_df = pd.DataFrame(coverage_rows)
+
+display(coverage_df)
+
+Chương 3 — Data Cleaning
+
+Vai trò trong pipeline: Chiến lược làm sạch, missing/special/outlier/type, train-test consistency và cleaning contract.
+
+Liên kết với chương sau: Sau khi có cleaning rules, dữ liệu sạch được dùng để thống kê mô tả và kiểm tra tương quan với TARGET.
+
+STEP 3 - DATA CLEANING
+
+Cleaning strategy, missing values, special values, logical type checks and rules contract
+
+1. Mục đích của Step 3
+
+Step 3 trả lời câu hỏi: dữ liệu có vấn đề gì cần được xử lý trước khi thống kê mô tả, aggregation, dashboard, diagnostic analytics và machine learning? Khác với Step 2, Step 3 không chỉ nhận diện vấn đề mà phải chuyển vấn đề thành cleaning rule có thể áp dụng nhất quán.
+
+Ranh giới của Step 3 là Data Cleaning. Bước này không aggregate bảng phụ về SK_ID_CURR, không phân tích correlation với TARGET, không xây Power BI và không chạy model. Nhiệm vụ chính là làm cho dữ liệu đủ đáng tin để các bước sau không bị sai vì null, sentinel value, wrong type, duplicate key hoặc extreme value bị hiểu nhầm.
+
+2. Input, output và phạm vi xử lý
+
+Step 3 nhận toàn bộ raw tables và các phát hiện từ Step 2 như ERD, grain, key relationship, coverage thấp, sentinel value và observation window. Output quan trọng nhất không phải chỉ là một bảng sạch, mà là bộ cleaning rules có giải thích. Bộ rule này là hợp đồng dữ liệu để Step 4, Step 5, Step 7 và Step 8 dùng chung logic.
+
+Nhóm input
+
+Ví dụ
+
+Vai trò trong Step 3
+
+Bảng chính
+
+application_train/test
+
+Clean hồ sơ vay hiện tại, TARGET, train/test consistency
+
+Bảng lịch sử ngoài
+
+bureau, bureau_balance
+
+Kiểm tra missing, overdue, date, status, one-to-many
+
+Bảng lịch sử Home Credit
+
+previous_application
+
+Xử lý XNA, special dates, missing do refused applications
+
+Bảng thanh toán
+
+installments, POS_CASH, credit_card
+
+Kiểm tra late payment, DPD, utilization, zero limit
+
+Output Step 2
+
+grain, coverage, observation window
+
+Định hướng rule, tránh clean sai business meaning
+
+3. Cleaning Strategy - framework quyết định trước khi xử lý
+
+Step 3 cần strategy trước action. Nếu xử lý missing, outlier hoặc category đặc biệt mà không có framework, kết quả sẽ giống ad-hoc: mỗi biến xử lý một kiểu nhưng không giải thích được vì sao. Với credit risk, điều này đặc biệt nguy hiểm vì missing hoặc outlier nhiều khi chính là tín hiệu rủi ro.
+
+Loại vấn đề
+
+Câu hỏi quyết định
+
+Rule ưu tiên
+
+Lý do trong credit risk
+
+Missing
+
+Thiếu do lỗi, không áp dụng, hay không có lịch sử?
+
+Không impute mù; ưu tiên flag nếu missing có ý nghĩa
+
+Thiếu lịch sử có thể là thin-file signal
+
+Special value
+
+Giá trị có phải mã kỹ thuật không?
+
+Đổi sang NaN + flag nếu không phải giá trị thật
+
+Sentinel làm méo tenure/time features
+
+Wrong type
+
+Kiểu dữ liệu có đúng logic business không?
+
+Ép type/chuẩn hóa category sau khi kiểm tra
+
+FLAG, DAYS_ và category sai làm dashboard/model sai
+
+Outlier
+
+Extreme value là lỗi hay rủi ro thật?
+
+Không xóa tự động; giữ raw, flag hoặc winsorize cho chart
+
+Khoản vay/thu nhập cực trị có thể là tín hiệu rủi ro
+
+History missing
+
+Không có record lịch sử có nghĩa là gì?
+
+Tạo HAS_X_HISTORY flag
+
+Không có thẻ tín dụng không đồng nghĩa utilization = 0
+
+3.1. Decision framework cho missing values
+
+Missing value không có một cách xử lý duy nhất. Một cột missing 70% có thể nên drop nếu hoàn toàn không có giá trị business, nhưng cũng có thể nên giữ nếu missingness liên quan tới rủi ro. Vì vậy framework dưới đây được dùng trước khi chọn impute/drop/flag.
+
+Tình huống missing
+
+Quyết định ưu tiên
+
+Ví dụ trong Home Credit
+
+Lý do
+
+>40-50% missing
+
+Không drop tự động; kiểm tra business value trước
+
+COMMONAREA, NONLIVINGAPARTMENTS, RATE_INTEREST_*
+
+Missing cao có thể do field không áp dụng hoặc vẫn chứa tín hiệu rủi ro.
+
+Missing vì không áp dụng
+
+Giữ category riêng hoặc tạo flag
+
+XNA trong previous_application
+
+Không áp dụng khác với dữ liệu bị lỗi.
+
+Missing vì không có lịch sử
+
+Tạo HAS_X_HISTORY flag, không gán 0 mù
+
+Không có bureau_balance / credit_card history
+
+Không có lịch sử thẻ không đồng nghĩa utilization = 0.
+
+Missing thấp/ngẫu nhiên
+
+Impute median/mode sau khi kiểm tra type
+
+AMT_ANNUITY missing rất thấp trong application
+
+Giữ đủ dòng, hạn chế mất dữ liệu.
+
+Missing liên quan TARGET
+
+Giữ missing signal/indicator
+
+Property missing có default rate cao hơn
+
+Missingness có thể là tín hiệu rủi ro.
+
+4. Missing Value Cleaning
+
+Kết quả scan cho thấy missing không phân bố đều giữa các bảng. previous_application có cột missing tới 99.64%, bureau có AMT_ANNUITY missing 71.47%, application có nhiều nhóm property/building missing khoảng 69-70%, trong khi bureau_balance gần như không có missing ở cấp dòng. Điều này chứng minh không thể dùng một rule chung cho toàn bộ dataset.
+
+File
+
+Số cột
+
+Cột có missing
+
+Missing TB
+
+Missing cao nhất
+
+Nhận xét cleaning
+
+previous_application.csv
+
+37
+
+16
+
+17.98%
+
+99.64%
+
+Missing rất cao ở lãi suất; nhiều field không áp dụng cho mọi loại đơn.
+
+bureau.csv
+
+17
+
+7
+
+13.50%
+
+71.47%
+
+AMT_ANNUITY missing cao, không drop toàn bảng; cần xem business value.
+
+application_train.csv
+
+122
+
+67
+
+24.40%
+
+69.87%
+
+Property/building missing cao; nên tạo missing signal.
+
+application_test.csv
+
+121
+
+64
+
+23.81%
+
+68.72%
+
+Property/building missing cao; nên tạo missing signal.
+
+credit_card_balance.csv
+
+23
+
+9
+
+6.65%
+
+20.00%
+
+Missing vừa phải; chú ý zero/limit/utilization.
+
+POS_CASH_balance.csv
+
+8
+
+2
+
+0.07%
+
+0.26%
+
+Missing thấp hoặc không đáng kể.
+
+installments_payments.csv
+
+8
+
+2
+
+0.01%
+
+0.02%
+
+Missing thấp hoặc không đáng kể.
+
+bureau_balance.csv
+
+3
+
+0
+
+0.00%
+
+0.00%
+
+Missing thấp hoặc không đáng kể.
+
+sample_submission.csv
+
+2
+
+0
+
+0.00%
+
+0.00%
+
+Missing thấp hoặc không đáng kể.
+
+Ở bảng application_train, nhiều biến property/building missing rất cao và khi so với TARGET thì nhóm missing có default rate cao hơn nhóm không missing. Ví dụ nhóm COMMONAREA/FLOORSMIN/LIVINGAPARTMENTS missing có default rate khoảng 8.57-8.63%, trong khi nhóm không missing khoảng 6.89-6.91%. Đây là dấu hiệu missingness có thể chứa thông tin rủi ro, nên không nên xóa hoặc impute mù.
+
+Column
+
+Missing
+
+Missing %
+
+Default khi missing
+
+Default khi không missing
+
+Chênh lệch pp
+
+Signal
+
+COMMONAREA_MEDI
+
+214,865
+
+69.87%
+
+8.57%
+
+6.91%
+
+1.66
+
+⚠️ SIGNAL
+
+COMMONAREA_MODE
+
+214,865
+
+69.87%
+
+8.57%
+
+6.91%
+
+1.66
+
+⚠️ SIGNAL
+
+COMMONAREA_AVG
+
+214,865
+
+69.87%
+
+8.57%
+
+6.91%
+
+1.66
+
+⚠️ SIGNAL
+
+NONLIVINGAPARTMENTS_MODE
+
+213,514
+
+69.43%
+
+8.58%
+
+6.91%
+
+1.67
+
+⚠️ SIGNAL
+
+NONLIVINGAPARTMENTS_MEDI
+
+213,514
+
+69.43%
+
+8.58%
+
+6.91%
+
+1.67
+
+⚠️ SIGNAL
+
+NONLIVINGAPARTMENTS_AVG
+
+213,514
+
+69.43%
+
+8.58%
+
+6.91%
+
+1.67
+
+⚠️ SIGNAL
+
+FONDKAPREMONT_MODE
+
+210,295
+
+68.39%
+
+8.62%
+
+6.89%
+
+1.73
+
+⚠️ SIGNAL
+
+LIVINGAPARTMENTS_AVG
+
+210,199
+
+68.35%
+
+8.62%
+
+6.89%
+
+1.73
+
+⚠️ SIGNAL
+
+LIVINGAPARTMENTS_MEDI
+
+210,199
+
+68.35%
+
+8.62%
+
+6.89%
+
+1.73
+
+⚠️ SIGNAL
+
+LIVINGAPARTMENTS_MODE
+
+210,199
+
+68.35%
+
+8.62%
+
+6.89%
+
+1.73
+
+⚠️ SIGNAL
+
+• Application: không drop tự động các biến property/building missing cao; tạo property_missing_count hoặc property_missing_flag để giữ tín hiệu missingness.
+
+• Bureau: AMT_ANNUITY missing 71.47%; xử lý bằng flag/imputation có điều kiện, không xóa toàn bộ bureau vì bureau còn chứa overdue, debt, active loan.
+
+• Previous application: RATE_INTEREST_PRIMARY và RATE_INTEREST_PRIVILEGED missing 99.64%; đây có thể là field không áp dụng cho phần lớn sản phẩm, cần cân nhắc loại khỏi feature chính hoặc giữ flag nếu có ý nghĩa.
+
+• Bureau_balance và credit_card history: coverage thấp phải xử lý ở Step 5 bằng HAS_HISTORY flag; không có record lịch sử không được diễn giải là giá trị bằng 0.
+
+5. Special Value Cleaning
+
+Special values là những giá trị trông giống dữ liệu thật nhưng thực chất là mã kỹ thuật hoặc category đặc biệt. Đây là nhóm rủi ro lớn trong Home Credit vì nếu giữ nguyên, các biến thời gian, tenure hoặc category sẽ bị méo nghiêm trọng.
+
+Metric
+
+Count
+
+Tỷ lệ
+
+Note
+
+Cleaning rule
+
+DAYS_EMPLOYED_365243
+
+55,374
+
+18.0072%
+
+Special anomalous value
+
+Đổi 365243 thành NaN và tạo flag DAYS_EMPLOYED_ANOM.
+
+ORGANIZATION_TYPE_XNA
+
+55,374
+
+18.0072%
+
+May mean not applicable, not necessarily invalid
+
+Giữ/chuẩn hóa XNA như category đặc biệt hoặc Unknown.
+
+AMT_INCOME_TOTAL_gt_p99
+
+3,014
+
+0.9801%
+
+Income above p99=472500.00
+
+Không xóa tự động; flag/winsorize khi visualize.
+
+AMT_INCOME_TOTAL_gt_p999
+
+278
+
+0.0904%
+
+Income above p99.9=900000.00
+
+Không xóa tự động; flag/winsorize khi visualize.
+
+AMT_ANNUITY_missing
+
+12
+
+0.0039%
+
+Missing annuity
+
+Theo dõi như category hiếm/special.
+
+CODE_GENDER_XNA
+
+4
+
+0.0013%
+
+Unknown/invalid-like gender code
+
+Map XNA thành Unknown/NaN; không dùng để kết luận demographic.
+
+NAME_FAMILY_STATUS_Unknown
+
+2
+
+0.0007%
+
+Rare unknown category
+
+Theo dõi như category hiếm/special.
+
+Điểm quan trọng nhất là DAYS_EMPLOYED = 365243 xuất hiện 55,374 dòng, tương đương 18.01% train. ORGANIZATION_TYPE = XNA cũng xuất hiện đúng 55,374 dòng. Hai tín hiệu này khớp nhau gần như hoàn toàn, cho thấy đây không phải lỗi ngẫu nhiên mà là pattern có ý nghĩa: nhóm khách hàng không có thông tin việc làm hiện tại hợp lệ hoặc không áp dụng.
+
+• application_train/test: xử lý DAYS_EMPLOYED = 365243 bằng NaN + flag, vì nếu giữ nguyên sẽ tạo employment years khoảng 1000 năm.
+
+• previous_application: các cột DAYS_FIRST_DRAWING, DAYS_FIRST_DUE, DAYS_LAST_DUE và DAYS_TERMINATION cũng có sentinel 365243; cần đổi sang NaN trước khi tạo time features.
+
+• previous_application: nhiều category XNA có tỷ lệ rất cao. Không nên drop toàn bộ vì XNA có thể thể hiện không áp dụng theo sản phẩm hoặc trạng thái đơn vay.
+
+• credit_card_balance: zero credit limit cần flag riêng khi tính utilization để tránh chia cho 0.
+
+6. Wrong Type và Logical Type Check
+
+Wrong type trong project này không chỉ là dtype của pandas. Một cột numeric có thể đúng dtype nhưng sai logic business nếu chứa sentinel; một cột categorical có thể đúng object type nhưng có XNA; một cột FLAG có thể đúng integer nhưng cần kiểm tra có thật sự binary không.
+
+File
+
+Column
+
+Min
+
+Max
+
+Missing
+
+Positive count
+
+Nhận xét
+
+POS_CASH_balance.csv
+
+MONTHS_BALANCE
+
+-96
+
+-1
+
+0
+
+0
+
+Khoảng tháng lịch sử hợp lệ, không có positive month.
+
+application_train.csv
+
+DAYS_EMPLOYED
+
+-17912
+
+365243
+
+0
+
+55374
+
+Max dương do sentinel 365243, cần clean.
+
+bureau.csv
+
+DAYS_CREDIT_ENDDATE
+
+-42060
+
+31199
+
+105553
+
+602603
+
+Giá trị dương có thể hợp lý: khoản vay còn lịch trả trong tương lai.
+
+bureau.csv
+
+DAYS_CREDIT_UPDATE
+
+-41947
+
+372
+
+0
+
+17
+
+Positive rất hiếm, cần flag/cap vì có thể là anomaly thời gian.
+
+bureau_balance.csv
+
+MONTHS_BALANCE
+
+-96
+
+0
+
+0
+
+0
+
+Khoảng tháng lịch sử hợp lệ, không có positive month.
+
+credit_card_balance.csv
+
+MONTHS_BALANCE
+
+-96
+
+-1
+
+0
+
+0
+
+Khoảng tháng lịch sử hợp lệ, không có positive month.
+
+installments_payments.csv
+
+DAYS_ENTRY_PAYMENT
+
+-4921
+
+-1
+
+2905
+
+0
+
+Min xa hơn observation window thông thường, cần flag khi tạo payment delay.
+
+installments_payments.csv
+
+DAYS_INSTALMENT
+
+-2922
+
+-1
+
+0
+
+0
+
+Phù hợp logic ngày/tháng tương đối.
+
+previous_application.csv
+
+DAYS_DECISION
+
+-2922
+
+-1
+
+0
+
+0
+
+Phù hợp logic ngày/tháng tương đối.
+
+previous_application.csv
+
+DAYS_FIRST_DRAWING
+
+-2922
+
+365243
+
+673065
+
+934444
+
+Có giá trị dương, cần review logic thời gian.
+
+Một số điểm cần phân biệt rõ. DAYS_CREDIT_ENDDATE dương không tự động là lỗi, vì với khoản vay còn active, ngày kết thúc dự kiến có thể nằm sau thời điểm application. Ngược lại, DAYS_CREDIT_UPDATE dương chỉ có 17 dòng và trái với logic “thông tin cập nhật trước application”, nên cần flag/cap để tránh đưa tín hiệu tương lai vào feature. Với installments_payments, DAYS_ENTRY_PAYMENT có min -4921, xa hơn nhiều so với DAYS_INSTALMENT min -2922; vì vậy các feature payment delay cần dùng robust calculation và kiểm tra extreme trước khi aggregate.
+
+• DAYS_* thường là số âm vì được tính ngược từ thời điểm application. Positive value trong nhóm này cần kiểm tra, trừ sentinel đã biết.
+
+• MONTHS_BALANCE trong bureau_balance, POS_CASH và credit_card nằm trong khoảng âm tới 0/-1, phù hợp logic lịch sử theo tháng.
+
+• FLAG_* trong application cần được kiểm tra binary. Kết quả Step 2 cho thấy không phát hiện giá trị ngoài 0/1 trong application, nhưng đây vẫn là checklist bắt buộc.
+
+• STATUS của bureau_balance gồm các mã như 0,1,2,3,4,5,C,X. Đây là categorical status theo tháng, không được ép numeric một cách máy móc nếu chưa mã hóa ý nghĩa.
+
+6.1. Categorical standardization
+
+Categorical standardization chưa phải encoding model, nhưng Step 3 cần đặt nguyên tắc để các bước sau xử lý thống nhất. Một category rất hiếm có thể làm dashboard rối và khiến model tạo one-hot column kém ổn định. Tuy nhiên không phải category hiếm nào cũng gộp; chỉ gộp khi mục tiêu là readability hoặc stability, và phải tránh gộp mất category có ý nghĩa rủi ro.
+
+Cột
+
+Số category
+
+Missing
+
+Category hiếm
+
+Rule đề xuất
+
+NAME_INCOME_TYPE
+
+8
+
+0
+
+4 category <100 dòng
+
+Giữ các nhóm lớn; group Student/Businessman/Maternity leave nếu cần chart/model stability.
+
+NAME_EDUCATION_TYPE
+
+5
+
+0
+
+Academic degree 164 dòng
+
+Giữ riêng nếu phân tích education; có thể group khi cần chart gọn.
+
+OCCUPATION_TYPE
+
+19
+
+96,391 missing
+
+Không có category <100
+
+Giữ Unknown/missing riêng; không impute mode mù.
+
+ORGANIZATION_TYPE
+
+58
+
+0
+
+5 category <100; XNA 55,374
+
+Chuẩn hóa XNA; group rare org types thành Other khi dashboard quá rối.
+
+NAME_FAMILY_STATUS
+
+6
+
+0
+
+Unknown 2 dòng
+
+Map Unknown thành Unknown/Other; không kết luận business từ 2 dòng.
+
+NAME_HOUSING_TYPE
+
+6
+
+0
+
+Không có nhóm quá hiếm
+
+Giữ nguyên cho EDA/dashboard.
+
+7. Outlier và Plausibility Check
+
+Outlier trong credit risk không được xử lý bằng cách xóa tự động. Thu nhập cực cao, khoản vay cực lớn, credit-income ratio cao hoặc annuity-income ratio cao có thể là dữ liệu thật và mang thông tin rủi ro. Cách xử lý an toàn là phân biệt outlier phục vụ visualization với outlier phục vụ modeling.
+
+Column
+
+Mean
+
+Median
+
+P99
+
+Max
+
+Missing %
+
+Nhận xét
+
+AGE_YEARS
+
+43.91
+
+43.12
+
+66.86
+
+69.07
+
+0.00%
+
+Giữ raw, dùng scale/clip khi visualize nếu cần.
+
+EMPLOYED_YEARS
+
+6.53
+
+4.51
+
+31.04
+
+49.04
+
+18.01%
+
+Giữ raw, dùng scale/clip khi visualize nếu cần.
+
+AMT_INCOME_TOTAL
+
+168,797.92
+
+147,150.00
+
+472,500.00
+
+117,000,000.00
+
+0.00%
+
+Skew rất mạnh; max 117M kéo mean lên, nên dùng median/percentile khi trình bày.
+
+AMT_CREDIT
+
+599,026.00
+
+513,531.00
+
+1,854,000.00
+
+4,050,000.00
+
+0.00%
+
+Giữ raw, dùng scale/clip khi visualize nếu cần.
+
+AMT_ANNUITY
+
+27,108.57
+
+24,903.00
+
+70,006.50
+
+258,025.50
+
+0.00%
+
+Giữ raw, dùng scale/clip khi visualize nếu cần.
+
+CREDIT_INCOME_RATIO
+
+3.96
+
+3.27
+
+13.03
+
+84.74
+
+0.00%
+
+Gánh nặng vay cực trị; không xóa vì có thể là risk signal.
+
+ANNUITY_INCOME_RATIO
+
+0.18
+
+0.16
+
+0.48
+
+1.88
+
+0.00%
+
+Tỷ lệ trả góp/thu nhập cao là tín hiệu áp lực tài chính.
+
+File
+
+Check
+
+Count
+
+Tỷ lệ
+
+Severity
+
+Rule/nhận xét
+
+POS_CASH_balance.csv
+
+future_instalment_greater_than_total
+
+7,420
+
+0.0742%
+
+review
+
+Installment count and DPD plausibility
+
+POS_CASH_balance.csv
+
+negative_cnt_instalment
+
+0
+
+0.0000%
+
+review
+
+Installment count and DPD plausibility
+
+POS_CASH_balance.csv
+
+negative_sk_dpd
+
+0
+
+0.0000%
+
+review
+
+Installment count and DPD plausibility
+
+POS_CASH_balance.csv
+
+negative_sk_dpd_def
+
+0
+
+0.0000%
+
+review
+
+Installment count and DPD plausibility
+
+POS_CASH_balance.csv
+
+sk_dpd_def_greater_than_sk_dpd
+
+0
+
+0.0000%
+
+review
+
+Installment count and DPD plausibility
+
+bureau.csv
+
+debt_greater_than_credit_sum
+
+29,642
+
+1.7270%
+
+review
+
+Business plausibility check
+
+bureau.csv
+
+negative_debt
+
+8,418
+
+0.4904%
+
+review
+
+Business plausibility check
+
+bureau.csv
+
+bad_debt_status
+
+21
+
+0.0012%
+
+review
+
+Business plausibility check
+
+bureau.csv
+
+negative_credit_day_overdue
+
+0
+
+0.0000%
+
+review
+
+Business plausibility check
+
+bureau.csv
+
+negative_credit_sum
+
+0
+
+0.0000%
+
+review
+
+Business plausibility check
+
+bureau.csv
+
+negative_overdue_amount
+
+0
+
+0.0000%
+
+review
+
+Business plausibility check
+
+credit_card_balance.csv
+
+zero_credit_limit
+
+753,823
+
+19.6292%
+
+review
+
+Credit card balance plausibility check
+
+• AMT_INCOME_TOTAL có skewness rất lớn; dùng mean đơn thuần dễ gây hiểu sai, nên Step 4 cần trình bày thêm median/percentile.
+
+• Credit-Income Ratio > 10 xuất hiện 9,844 khách hàng, tương đương 3.20%. Đây là tín hiệu áp lực nợ, không phải lỗi để xóa.
+
+• Annuity-Income Ratio > 0.5 có 2,530 khách hàng, tương đương 0.82%. Đây là nhóm cần highlight khi phân tích affordability.
+
+• bureau.debt_greater_than_credit_sum có khoảng 29.6K dòng, tương đương 1.73% bureau records. Rule đúng là tạo debt_greater_than_credit_flag và dùng safe ratio, không drop toàn bộ record vì đây có thể là tín hiệu nợ/phí/quá hạn.
+
+• installments_payments có late payment rows 1,146,669, tương đương 8.43% dòng thanh toán; đây là behavioral signal cho Step 5/7.
+
+• POS_CASH SK_DPD và SK_DPD_DEF không có giá trị âm trong kết quả check, nên không phát hiện lỗi âm ở nhóm này.
+
+8. Train/Test Consistency Check
+
+Ở Step 3, train/test consistency chỉ cần kiểm tra những điều phục vụ cleaning và chuẩn bị modeling: số cột feature có khớp không, dtype có tương thích không, và categorical values ở test có category mới so với train không. Full distribution drift không phải trọng tâm Step 3; nếu cần phân tích drift sâu, nên đưa sang bước modeling/monitoring.
+
+Check
+
+Kết quả / logic
+
+Ý nghĩa
+
+Train có TARGET
+
+Có
+
+Train dùng được cho Step 4, Step 6 và validation Step 8.
+
+Test không có TARGET
+
+Đúng thiết kế Kaggle
+
+Không dùng test để tính metric nội bộ; chỉ dùng predict/submission.
+
+SK_ID_CURR train
+
+307,511 dòng, 307,511 unique, 0 null
+
+Không duplicate ở bảng chính train.
+
+SK_ID_CURR test
+
+48,744 dòng, 48,744 unique, 0 null
+
+Không duplicate ở bảng chính test.
+
+Column/type consistency
+
+Cần kiểm tra trước modeling
+
+Đảm bảo pipeline xử lý train/test cùng logic.
+
+Unseen category
+
+Cần handle bằng Unknown/ignore
+
+Tránh lỗi khi model gặp category chỉ xuất hiện ở test.
+
+Table/key
+
+Rows
+
+Null key
+
+Unique
+
+Duplicate vs single key
+
+Nhận xét
+
+application_train.csv / SK_ID_CURR
+
+307,511
+
+0
+
+307,511
+
+0
+
+Unique ở grain chính.
+
+application_test.csv / SK_ID_CURR
+
+48,744
+
+0
+
+48,744
+
+0
+
+Unique ở grain chính.
+
+bureau.csv / SK_ID_CURR
+
+1,716,428
+
+0
+
+305,811
+
+1,410,617
+
+Repeated key hợp lệ nếu đây là bảng lịch sử one-to-many.
+
+bureau.csv / SK_ID_BUREAU
+
+1,716,428
+
+0
+
+1,716,428
+
+0
+
+Unique ở grain chính.
+
+bureau_balance.csv / SK_ID_BUREAU
+
+27,299,925
+
+0
+
+817,395
+
+26,482,530
+
+Repeated key hợp lệ nếu đây là bảng lịch sử one-to-many.
+
+previous_application.csv / SK_ID_CURR
+
+1,670,214
+
+0
+
+338,857
+
+1,331,357
+
+Repeated key hợp lệ nếu đây là bảng lịch sử one-to-many.
+
+previous_application.csv / SK_ID_PREV
+
+1,670,214
+
+0
+
+1,670,214
+
+0
+
+Unique ở grain chính.
+
+POS_CASH_balance.csv / SK_ID_CURR
+
+10,001,358
+
+0
+
+337,252
+
+9,664,106
+
+Repeated key hợp lệ nếu đây là bảng lịch sử one-to-many.
+
+POS_CASH_balance.csv / SK_ID_PREV
+
+10,001,358
+
+0
+
+936,325
+
+9,065,033
+
+Repeated key hợp lệ nếu đây là bảng lịch sử one-to-many.
+
+installments_payments.csv / SK_ID_CURR
+
+13,605,401
+
+0
+
+339,587
+
+13,265,814
+
+Repeated key hợp lệ nếu đây là bảng lịch sử one-to-many.
+
+9. Cleaning Rules Summary - contract cho các bước sau
+
+Output quan trọng nhất của Step 3 là cleaning_rules.csv. Đây là contract giữa data cleaning và các bước sau: Step 4 thống kê mô tả, Step 5 aggregate/feature engineering, Step 6 dashboard và Step 8 ML đều phải dùng cùng một logic xử lý. Nếu không có contract này, mỗi bước có thể tự xử lý missing/outlier theo cách khác nhau và làm kết quả không nhất quán.
+
+Cột trong cleaning_rules.csv
+
+Ý nghĩa
+
+table
+
+Bảng áp dụng rule
+
+column
+
+Cột hoặc nhóm cột chịu ảnh hưởng
+
+issue_type
+
+Loại vấn đề: missing, special_value, outlier, type, missing_history...
+
+rule
+
+Cách xử lý cụ thể
+
+reason
+
+Lý do business/technical
+
+applied_in_step
+
+Bước nào dùng rule này
+
+Table
+
+Column
+
+Issue
+
+Rule
+
+Reason
+
+Applied in
+
+application_train/test
+
+DAYS_EMPLOYED
+
+special_value
+
+Replace 365243 with NaN and create DAYS_EMPLOYED_ANOM flag
+
+365243 is inconsistent with negative day variables and represents a special code.
+
+Step 3 cleaning; reused in Step 4/5/6/8
+
+previous_application
+
+DAYS_FIRST_DRAWING, DAYS_FIRST_DUE, DAYS_LAST_DUE, DAYS_TERMINATION
+
+special_value
+
+Replace 365243 with NaN; add indicators if used for modeling
+
+Special date value would distort elapsed-time averages and recency features.
+
+Step 3 cleaning; Step 5 feature engineering
+
+application_train/test
+
+CODE_GENDER
+
+special_category
+
+Map XNA to Unknown/NaN; exclude from gender-specific claim if needed
+
+Only 4 train rows; not a standard gender category.
+
+Step 3 cleaning; Step 6 dashboard guardrail
+
+application_train/test
+
+building/property variables
+
+missing
+
+Do not drop automatically; create property_missing_count / property_missing_flag
+
+Missingness is high and is related to target; missing can be a risk signal.
+
+Step 3 cleaning; Step 5 feature engineering
+
+bureau_balance / credit_card_balance
+
+all aggregate features from low-coverage history
+
+missing_history
+
+Create HAS_BUREAU_BALANCE_HISTORY / HAS_CREDIT_CARD_HISTORY flags
+
+No history is not equal to zero utilization or zero delinquency.
+
+Step 5 feature engineering
+
+credit_card_balance
+
+AMT_CREDIT_LIMIT_ACTUAL, utilization features
+
+division_by_zero
+
+Use safe division and create zero_credit_limit_flag
+
+Zero limit can create infinite utilization and may carry business signal.
+
+Step 5 feature engineering; Step 8 ML
+
+application / bureau / payment tables
+
+monetary and ratio variables
+
+outlier
+
+Keep raw for analysis/model; use clipping/log scale for visualization if needed
+
+Extreme financial values can be real and risk-relevant.
+
+Step 4 descriptive; Step 6 dashboard; Step 8 ML
+
+all history tables
+
+SK_ID_CURR / SK_ID_PREV / SK_ID_BUREAU
+
+one_to_many
+
+Do not treat repeated customer IDs as duplicate error; aggregate later
+
+Repeated records are valid historical events, not duplicate customers.
+
+Step 5 aggregation
+
+bureau
+
+DAYS_CREDIT_ENDDATE
+
+time_logic
+
+Do not automatically cap positive values; interpret positive end-date as future scheduled maturity for active/open credit and create future_enddate_flag if used.
+
+Positive end-date can be business-valid because some external loans may mature after the current application date.
+
+Step 3 cleaning; Step 5 bureau feature engineering
+
+bureau
+
+DAYS_CREDIT_UPDATE
+
+time_anomaly
+
+Flag positive DAYS_CREDIT_UPDATE values and set them to NaN/cap at 0 before aggregation.
+
+The column is expected to represent information updated before application; positive values are rare and may represent future/leakage-like records.
+
+Step 3 cleaning; Step 5 recency features
+
+bureau
+
+AMT_CREDIT_SUM_DEBT / AMT_CREDIT_SUM
+
+business_plausibility
+
+Do not drop records; create debt_greater_than_credit_flag and compute debt-to-credit ratio using safe division / winsorized visualization.
+
+Debt greater than credit can indicate fees, overdue accumulation or reporting differences; it is a risk signal, not automatically an invalid row.
+
+Step 3 cleaning; Step 5 bureau debt features; Step 6 dashboard
+
+bureau_balance
+
+STATUS
+
+categorical_status
+
+Keep STATUS as categorical; map 0-5 as delinquency severity, C as closed, X as unknown/no status, then aggregate counts/rates.
+
+STATUS is not a continuous number. Treating it as numeric average would lose the meaning of C and X.
+
+Step 3 cleaning; Step 5 bureau_balance aggregation
+
+installments_payments
+
+DAYS_ENTRY_PAYMENT
+
+time_anomaly
+
+Flag DAYS_ENTRY_PAYMENT values older than the normal application observation window; use robust delay calculations and winsorize/check extreme payment delay features.
+
+Minimum DAYS_ENTRY_PAYMENT is -4921 (~13.5 years), while most Home Credit historical windows are around 8 years; this can distort payment-delay features.
+
+Step 3 cleaning; Step 5 payment behavior features
+
+application_train/test
+
+categorical profile variables
+
+categorical_standardization
+
+Standardize XNA/Unknown/NaN labels; group rare categories into Other only when needed for dashboard readability or modeling stability.
+
+High-cardinality or very rare categories can make charts noisy and can create unstable one-hot/encoding columns.
+
+Step 3 cleaning; Step 6 dashboard; Step 8 encoding
+
+10. Cleaning impact summary
+
+Cleaning impact summary giúp biết rule nào ảnh hưởng tới bao nhiêu dòng. Điều này quan trọng vì một rule ảnh hưởng vài dòng có thể xử lý nhẹ, nhưng một rule ảnh hưởng 18% hoặc 55% dữ liệu cần được giải thích rõ trong báo cáo.
+
+Rule
+
+Affected rows
+
+Affected %
+
+Nhận xét
+
+DAYS_EMPLOYED_365243_to_NaN
+
+55,374
+
+18.01%
+
+Rule lớn, bắt buộc flag vì ảnh hưởng 18.01% train.
+
+CODE_GENDER_XNA_to_NaN
+
+4
+
+0.00%
+
+Rule có phạm vi nhỏ/vừa, xử lý theo contract.
+
+AMT_ANNUITY_missing_kept_for_imputation
+
+12
+
+0.00%
+
+Rule có phạm vi nhỏ/vừa, xử lý theo contract.
+
+PROPERTY_INFO_MISSING_SIGNAL_keep_indicator
+
+170,648
+
+55.49%
+
+Missing property rất lớn, giữ signal thay vì drop mù.
+
+PREVIOUS_APPLICATION_DAYS_FIRST_DRAWING_365243_to_NaN
+
+934,444
+
+55.95%
+
+Special date ở previous_application rất lớn, cần xử lý trước khi tính recency.
+
+PREVIOUS_APPLICATION_DAYS_FIRST_DUE_365243_to_NaN
+
+40,645
+
+2.43%
+
+Rule có phạm vi nhỏ/vừa, xử lý theo contract.
+
+PREVIOUS_APPLICATION_DAYS_LAST_DUE_1ST_VERSION_365243_to_NaN
+
+93,864
+
+5.62%
+
+Rule có phạm vi nhỏ/vừa, xử lý theo contract.
+
+PREVIOUS_APPLICATION_DAYS_LAST_DUE_365243_to_NaN
+
+211,221
+
+12.65%
+
+Rule có phạm vi nhỏ/vừa, xử lý theo contract.
+
+PREVIOUS_APPLICATION_DAYS_TERMINATION_365243_to_NaN
+
+225,913
+
+13.53%
+
+Rule có phạm vi nhỏ/vừa, xử lý theo contract.
+
+CREDIT_CARD_ZERO_LIMIT_flag_and_safe_utilization
+
+753,823
+
+19.63%
+
+Ảnh hưởng utilization; cần safe division.
+
+11. Kết luận Step 3
+
+Step 3 đã chuyển các vấn đề dữ liệu từ Step 2 thành rule xử lý có kiểm soát. Các phát hiện quan trọng gồm: key chính của application train/test không null và không duplicate; missing ở property/building không nên xóa vì có liên hệ với TARGET; DAYS_EMPLOYED = 365243 là sentinel lớn ảnh hưởng 18.01% train; previous_application có nhiều special date 365243; financial outliers không nên xóa tự động vì có thể là risk signal; và train/test consistency cần được đảm bảo trước khi modeling.
+
+Điểm quan trọng nhất của Step 3 không phải là làm dữ liệu “đẹp” bằng mọi giá, mà là làm dữ liệu đúng nghĩa business. Trong credit risk, thiếu lịch sử, category XNA, extreme affordability và payment behavior đều có thể là tín hiệu. Vì vậy strategy của project là: không xử lý mù, không drop bừa, ưu tiên flag/indicator khi missing hoặc special value có ý nghĩa, và ghi rule rõ ràng để toàn bộ pipeline phía sau dùng nhất quán.
+
+Code triển khai của Chương 3
+
+Các đoạn code dưới đây là snippet cốt lõi theo từng mục nhỏ trong chương, không phải dump toàn bộ script. Mục tiêu là cho người đọc thấy đoạn code nào tạo ra loại kết quả nào.
+
+3.1. Code scan missing value theo toàn bộ cột
+
+Mục đích: Mục đích: kiểm tra mọi biến, không chỉ vài biến đưa lên slide; biến missing cao được xử lý bằng rule/flag thay vì xóa bừa.
+
+def missing_report(df, table_name):
+
+    out = (
+
+        df.isna()
+
+        .mean()
+
+        .rename("missing_pct")
+
+        .reset_index()
+
+        .rename(columns={"index": "column"})
+
+    )
+
+    out["table"] = table_name
+
+    out["missing_count"] = df[out["column"]].isna().sum().values
+
+    return out.sort_values("missing_pct", ascending=False)
+
+missing_train = missing_report(application_train, "application_train")
+
+display(missing_train.head(30))
+
+3.2. Code xử lý special value DAYS_EMPLOYED = 365243
+
+Mục đích: Mục đích: 365243 không phải số ngày làm việc thật; đây là sentinel value cần flag rồi chuyển thành missing.
+
+train_clean = application_train.copy()
+
+test_clean = application_test.copy()
+
+for df in [train_clean, test_clean]:
+
+    df["DAYS_EMPLOYED_ANOM"] = (df["DAYS_EMPLOYED"] == 365243).astype(int)
+
+    df.loc[df["DAYS_EMPLOYED"] == 365243, "DAYS_EMPLOYED"] = pd.NA
+
+    df["EMPLOYED_YEARS"] = (-df["DAYS_EMPLOYED"] / 365.25).clip(lower=0)
+
+sentinel_rate = train_clean["DAYS_EMPLOYED_ANOM"].mean()
+
+print(f"DAYS_EMPLOYED sentinel rate: {sentinel_rate:.2%}")
+
+3.3. Code kiểm tra outlier bằng percentile
+
+Mục đích: Mục đích: không xóa outlier tự động; dùng P95/P99/max để biết biến nào lệch mạnh và cần winsorize/log/bin ở bước sau.
+
+numeric_cols = train_clean.select_dtypes(include="number").columns
+
+outlier_rows = []
+
+for col in numeric_cols:
+
+    s = train_clean[col].dropna()
+
+    if s.empty:
+
+        continue
+
+    outlier_rows.append({
+
+        "column": col,
+
+        "p95": s.quantile(0.95),
+
+        "p99": s.quantile(0.99),
+
+        "max": s.max(),
+
+        "skewness": s.skew(),
+
+    })
+
+outlier_report = pd.DataFrame(outlier_rows).sort_values("skewness", ascending=False)
+
+display(outlier_report.head(30))
+
+3.4. Code kiểm tra train/test consistency
+
+Mục đích: Mục đích: train có TARGET, test không có TARGET; nhưng các feature còn lại phải khớp để Step 8 predict được.
+
+TARGET = "TARGET"
+
+train_features = set(train_clean.columns) - {TARGET}
+
+test_features = set(test_clean.columns)
+
+missing_in_test = sorted(train_features - test_features)
+
+extra_in_test = sorted(test_features - train_features)
+
+type_check = []
+
+for col in sorted(train_features & test_features):
+
+    type_check.append({
+
+        "column": col,
+
+        "train_dtype": str(train_clean[col].dtype),
+
+        "test_dtype": str(test_clean[col].dtype),
+
+        "same_dtype": str(train_clean[col].dtype) == str(test_clean[col].dtype),
+
+    })
+
+print("Missing in test:", missing_in_test[:20])
+
+print("Extra in test:", extra_in_test[:20])
+
+display(pd.DataFrame(type_check).query("same_dtype == False"))
+
+Chương 4 — Descriptive Analytics
+
+Vai trò trong pipeline: Thống kê mô tả sau clean, tương quan với TARGET, default-rate bins và phân phối theo target.
+
+Liên kết với chương sau: Các biến nổi bật từ thống kê mô tả là cơ sở để thiết kế feature engineering và dashboard/diagnostic phía sau.
+
+STEP 4 - DESCRIPTIVE ANALYTICS
+
+Thống kê mô tả trên dữ liệu đã clean, correlation với TARGET và default rate theo bin
+
+1. Mục đích của Step 4
+
+Step 4 dùng dữ liệu application_train sau khi áp dụng các rule cleaning từ Step 3 để mô tả đặc điểm chính của khách hàng và khoản vay. Bước này trả lời: các biến quan trọng phân phối như thế nào, biến nào có dấu hiệu liên quan đến TARGET, và nhóm biến nào nên được ưu tiên đưa vào Step 5 feature engineering, Step 7 diagnostic analytics và Step 6 dashboard.
+
+Step 4 không aggregate bảng phụ, không xây dashboard và không chạy regression/model. Đây là bước descriptive analytics có kiểm soát: vừa mô tả phân phối, vừa liên hệ với business problem thông qua TARGET.
+
+2. Dữ liệu và cleaning rule được dùng
+
+Input chính là application_train đã áp dụng logic cleaning từ Step 3: DAYS_EMPLOYED = 365243 được tách thành missing hợp lệ và flag DAYS_EMPLOYED_ANOM; các tỷ lệ affordability được tính bằng safe division; các biến thời gian được chuyển sang dạng năm để dễ diễn giải. Không sử dụng nguồn dữ liệu mơ hồ hoặc bảng final cũ trong Step 4.
+
+Nhóm biến
+
+Biến đại diện
+
+Lý do đưa vào Step 4
+
+Target
+
+TARGET
+
+Biến nhị phân: 1 = khó khăn thanh toán/default, 0 = không default theo định nghĩa dataset.
+
+Financial
+
+AMT_INCOME_TOTAL, AMT_CREDIT, AMT_ANNUITY, AMT_GOODS_PRICE
+
+Mô tả năng lực tài chính, quy mô vay và nghĩa vụ trả góp.
+
+Profile
+
+AGE_YEARS, EMPLOYED_YEARS
+
+Mô tả hồ sơ khách hàng và kinh nghiệm làm việc.
+
+Affordability
+
+CREDIT_INCOME_RATIO, ANNUITY_INCOME_RATIO
+
+Đo áp lực tài chính tốt hơn số tiền tuyệt đối.
+
+External score
+
+EXT_SOURCE_1/2/3
+
+Các điểm/nguồn đánh giá ngoài có thể liên quan mạnh tới TARGET.
+
+Cleaning signal
+
+DAYS_EMPLOYED_ANOM
+
+Biến flag từ Step 3, giúp theo dõi nhóm có sentinel employment.
+
+3. Vì sao không show toàn bộ cột lên báo cáo?
+
+Code thống kê có thể chạy trên toàn bộ numeric features, nhưng báo cáo chỉ trình bày nhóm biến đại diện. Lý do là báo cáo cần phục vụ quyết định, không phải liệt kê mọi cột. Biến đại diện được chọn theo bốn tiêu chí: liên quan business, có vấn đề quality đáng chú ý từ Step 3, có liên hệ ban đầu với TARGET, và có khả năng dùng tiếp trong dashboard/diagnostic/modeling.
+
+• Business relevance: income, credit, annuity, age, employment và external source đều dễ diễn giải trong credit risk.
+
+• Data quality relevance: EXT_SOURCE_1 missing cao, DAYS_EMPLOYED có sentinel, income có outlier cực lớn.
+
+• TARGET relevance: các biến external score, age, affordability ratio có tín hiệu tương quan hoặc default rate khác biệt theo bin.
+
+• Downstream usability: các biến này kết nối trực tiếp sang Step 5 feature engineering, Step 7 diagnostic và Step 6 dashboard.
+
+4. Bảng thống kê mô tả đầy đủ
+
+Bảng thống kê mô tả không chỉ dùng mean và max. Với dữ liệu credit risk, P25, P75, P90, P95 và P99 quan trọng hơn max vì max có thể là một ngoại lệ duy nhất. Missing rate cũng cần giữ trong bảng vì một số thống kê chỉ đại diện cho phần dữ liệu không missing, đặc biệt là EXT_SOURCE_1 và EXT_SOURCE_3.
+
+Variable
+
+Count
+
+% Missing
+
+Mean
+
+Std Error
+
+Median
+
+Mode
+
+Std
+
+Sample Variance
+
+Skew
+
+Kurt
+
+Range
+
+Min
+
+P25
+
+P75
+
+P90
+
+P95
+
+P99
+
+Max
+
+Sum
+
+Confidence Level 95%
+
+AMT_INCOME_TOTAL
+
+307,511
+
+0.00%
+
+168,797.92
+
+427.6058
+
+147,150.00
+
+135,000.00
+
+237,123.15
+
+56,227,386,501.18
+
+391.5597
+
+191,786.55
+
+116,974,350.00
+
+25,650.00
+
+112,500.00
+
+202,500.00
+
+270,000.00
+
+337,500.00
+
+472,500.00
+
+117,000,000.00
+
+51,907,216,960.93
+
+838.1074
+
+AMT_CREDIT
+
+307,511
+
+0.00%
+
+599,026.00
+
+725.8144
+
+513,531.00
+
+450,000.00
+
+402,490.78
+
+161,998,825,566.73
+
+1.2348
+
+1.9340
+
+4,005,000.00
+
+45,000.00
+
+270,000.00
+
+808,650.00
+
+1,133,748.00
+
+1,350,000.00
+
+1,854,000.00
+
+4,050,000.00
+
+184,207,084,195.50
+
+1,422.60
+
+AMT_ANNUITY
+
+307,499
+
+0.00%
+
+27,108.57
+
+26.1372
+
+24,903.00
+
+9,000.00
+
+14,493.74
+
+210,068,421.36
+
+1.5798
+
+7.7073
+
+256,410.00
+
+1,615.50
+
+16,524.00
+
+34,596.00
+
+45,954.00
+
+53,325.00
+
+70,006.50
+
+258,025.50
+
+8,335,859,368.50
+
+51.2288
+
+AMT_GOODS_PRICE
+
+307,233
+
+0.09%
+
+538,396.21
+
+666.5267
+
+450,000.00
+
+450,000.00
+
+369,446.46
+
+136,490,687,205.58
+
+1.3490
+
+2.4319
+
+4,009,500.00
+
+40,500.00
+
+238,500.00
+
+679,500.00
+
+1,093,500.00
+
+1,305,000.00
+
+1,800,000.00
+
+4,050,000.00
+
+165,413,081,997.00
+
+1,306.39
+
+AGE_YEARS
+
+307,511
+
+0.00%
+
+43.9069
+
+0.0215
+
+43.1211
+
+37.6427
+
+11.9479
+
+142.7535
+
+0.1157
+
+-1.0491
+
+48.5695
+
+20.5038
+
+33.9849
+
+53.8864
+
+60.7283
+
+63.5291
+
+66.8556
+
+69.0732
+
+13,501,854.59
+
+0.0422
+
+EMPLOYED_YEARS
+
+252,137
+
+18.01%
+
+6.5275
+
+0.0127
+
+4.5120
+
+0.5476
+
+6.4021
+
+40.9866
+
+1.9683
+
+4.7527
+
+49.0404
+
+-0.0000
+
+2.0999
+
+8.6927
+
+14.6010
+
+19.9617
+
+31.0425
+
+49.0404
+
+1,645,824.23
+
+0.0250
+
+CREDIT_INCOME_RATIO
+
+307,511
+
+0.00%
+
+3.9576
+
+0.0049
+
+3.2651
+
+2.0000
+
+2.6897
+
+7.2346
+
+1.8360
+
+8.3718
+
+84.7320
+
+0.0048
+
+2.0187
+
+5.1599
+
+7.4875
+
+9.1567
+
+13.0273
+
+84.7368
+
+1,216,996.38
+
+0.0095
+
+ANNUITY_INCOME_RATIO
+
+307,499
+
+0.00%
+
+0.1809
+
+0.0002
+
+0.1628
+
+0.1000
+
+0.0946
+
+0.0089
+
+1.5120
+
+5.4515
+
+1.8757
+
+0.0002
+
+0.1148
+
+0.2291
+
+0.3016
+
+0.3547
+
+0.4835
+
+1.8760
+
+55,635.80
+
+0.0003
+
+EXT_SOURCE_1
+
+134,133
+
+56.38%
+
+0.5021
+
+0.0006
+
+0.5060
+
+0.3563
+
+0.2111
+
+0.0445
+
+-0.0688
+
+-0.9652
+
+0.9481
+
+0.0146
+
+0.3340
+
+0.6751
+
+0.7867
+
+0.8323
+
+0.8894
+
+0.9627
+
+67,352.18
+
+0.0011
+
+EXT_SOURCE_2
+
+306,851
+
+0.21%
+
+0.5144
+
+0.0003
+
+0.5660
+
+0.2859
+
+0.1911
+
+0.0365
+
+-0.7936
+
+-0.2691
+
+0.8550
+
+0.0000
+
+0.3925
+
+0.6636
+
+0.7220
+
+0.7477
+
+0.7828
+
+0.8550
+
+157,841.91
+
+0.0007
+
+EXT_SOURCE_3
+
+246,546
+
+19.83%
+
+0.5109
+
+0.0004
+
+0.5353
+
+0.7463
+
+0.1948
+
+0.0380
+
+-0.4094
+
+-0.6635
+
+0.8955
+
+0.0005
+
+0.3706
+
+0.6691
+
+0.7490
+
+0.7863
+
+0.8328
+
+0.8960
+
+125,948.74
+
+0.0008
+
+DAYS_EMPLOYED_ANOM
+
+307,511
+
+0.00%
+
+0.1801
+
+0.0007
+
+0.0000
+
+0.0000
+
+0.3842
+
+0.1476
+
+1.6652
+
+0.7730
+
+1.0000
+
+0.0000
+
+0.0000
+
+0.0000
+
+1.0000
+
+1.0000
+
+1.0000
+
+1.0000
+
+55,374.00
+
+0.0014
+
+• AMT_INCOME_TOTAL có mean cao hơn median và max rất lớn, cho thấy phân phối lệch phải mạnh. Vì vậy khi trình bày income nên nhìn median/P95/P99 thay vì chỉ nhìn mean.
+
+• AMT_CREDIT và AMT_ANNUITY cũng lệch phải nhưng ít cực đoan hơn income. Đây là nhóm biến tài chính quan trọng cho dashboard affordability.
+
+• CREDIT_INCOME_RATIO và ANNUITY_INCOME_RATIO giúp đọc áp lực tài chính trực tiếp hơn số tiền vay tuyệt đối.
+
+• EXT_SOURCE_1 có missing rate cao, nên mọi thống kê của biến này chỉ đại diện cho nhóm có dữ liệu EXT_SOURCE_1, không đại diện toàn bộ 307K khách hàng.
+
+5. Distribution split by TARGET
+
+Descriptive analytics trong credit risk không nên chỉ vẽ histogram chung. Cần tách phân phối theo TARGET để xem nhóm default và non-default có khác nhau không. Đây là bước biến mô tả dữ liệu thành mô tả có liên hệ với business problem.
+
+Variable
+
+N used
+
+Mean TARGET=0
+
+Mean TARGET=1
+
+Chênh lệch
+
+Đọc nhanh
+
+EXT_SOURCE_1
+
+134,133
+
+0.5115
+
+0.3870
+
+-0.1245
+
+Rõ: nhóm default có điểm ngoài thấp hơn
+
+EXT_SOURCE_2
+
+306,851
+
+0.5235
+
+0.4109
+
+-0.1125
+
+Rõ: nhóm default có điểm ngoài thấp hơn
+
+EXT_SOURCE_3
+
+246,546
+
+0.5210
+
+0.3907
+
+-0.1303
+
+Rõ: nhóm default có điểm ngoài thấp hơn
+
+AGE_YEARS
+
+307,511
+
+44.1839
+
+40.7524
+
+-3.4315
+
+Vừa: nhóm default trẻ hơn
+
+EMPLOYED_YEARS
+
+252,137
+
+6.6753
+
+4.9690
+
+-1.7063
+
+Có tín hiệu
+
+AMT_INCOME_TOTAL
+
+307,511
+
+169,077.72
+
+165,611.76
+
+-3,465.96
+
+Yếu/không rõ ở mean
+
+AMT_CREDIT
+
+307,511
+
+602,648.28
+
+557,778.53
+
+-44,869.75
+
+Yếu/không rõ ở mean
+
+CREDIT_INCOME_RATIO
+
+307,511
+
+3.9637
+
+3.8874
+
+-0.0763
+
+Yếu/không rõ ở mean
+
+ANNUITY_INCOME_RATIO
+
+307,499
+
+0.1805
+
+0.1855
+
+0.0050
+
+Yếu/không rõ ở mean
+
+• EXT_SOURCE_2 có mean nhóm TARGET=0 cao hơn TARGET=1, thể hiện nhóm default có điểm ngoài thấp hơn. Đây là tín hiệu phân tách rõ hơn các biến tiền tệ đơn thuần.
+
+• AGE_YEARS cho thấy nhóm default trẻ hơn nhóm non-default. Tuy nhiên đây là biến demographic nên chỉ dùng để hiểu profile, không dùng làm rule từ chối trực tiếp.
+
+• Với các biến lệch mạnh như CREDIT_INCOME_RATIO, biểu đồ được cap ở P99 để tránh một vài outlier làm mất khả năng đọc hình.
+
+• Biểu đồ này không chứng minh nhân quả; nó chỉ cho thấy sự khác biệt phân phối ban đầu giữa hai nhóm TARGET.
+
+6. Correlation với TARGET - phương pháp và giới hạn
+
+TARGET là biến nhị phân 0/1, nên Pearson correlation giữa một biến numeric và TARGET tương đương Point-Biserial correlation. Chỉ số này dùng được để scan nhanh mối liên hệ tuyến tính với TARGET, nhưng có giới hạn: nó nhạy với outlier và không bắt được quan hệ phi tuyến. Vì vậy Step 4 dùng song song hai cách: Point-Biserial/Pearson để xếp hạng nhanh và default rate theo quantile/bin để business dễ hiểu hơn.
+
+Variable
+
+Method
+
+N used
+
+% Missing
+
+Corr với TARGET
+
+Direction
+
+EXT_SOURCE_3
+
+Point-Biserial
+
+246,546
+
+19.83%
+
+-0.1789
+
+negative => higher value, lower default tendency
+
+EXT_SOURCE_2
+
+Point-Biserial
+
+306,851
+
+0.21%
+
+-0.1605
+
+negative => higher value, lower default tendency
+
+EXT_SOURCE_1
+
+Point-Biserial
+
+134,133
+
+56.38%
+
+-0.1553
+
+negative => higher value, lower default tendency
+
+AGE_YEARS
+
+Point-Biserial
+
+307,511
+
+0.00%
+
+-0.0782
+
+negative => higher value, lower default tendency
+
+EMPLOYED_YEARS
+
+Point-Biserial
+
+252,137
+
+18.01%
+
+-0.0750
+
+negative => higher value, lower default tendency
+
+DAYS_EMPLOYED_ANOM
+
+Point-Biserial
+
+307,511
+
+0.00%
+
+-0.0460
+
+negative => higher value, lower default tendency
+
+AMT_GOODS_PRICE
+
+Point-Biserial
+
+307,233
+
+0.09%
+
+-0.0396
+
+negative => higher value, lower default tendency
+
+AMT_CREDIT
+
+Point-Biserial
+
+307,511
+
+0.00%
+
+-0.0304
+
+negative => higher value, lower default tendency
+
+CNT_CHILDREN
+
+Point-Biserial
+
+307,511
+
+0.00%
+
+0.0192
+
+positive => higher value, higher default tendency
+
+ANNUITY_INCOME_RATIO
+
+Point-Biserial
+
+307,499
+
+0.00%
+
+0.0143
+
+positive => higher value, higher default tendency
+
+AMT_ANNUITY
+
+Point-Biserial
+
+307,499
+
+0.00%
+
+-0.0128
+
+negative => higher value, lower default tendency
+
+CNT_FAM_MEMBERS
+
+Point-Biserial
+
+307,509
+
+0.00%
+
+0.0093
+
+positive => higher value, higher default tendency
+
+• Correlation dương với TARGET nghĩa là biến tăng thì xu hướng TARGET=1 tăng.
+
+• Correlation âm với TARGET nghĩa là biến tăng thì xu hướng TARGET=1 giảm.
+
+• EXT_SOURCE thường có tương quan âm với TARGET, tức điểm/nguồn đánh giá ngoài cao hơn đi kèm rủi ro thấp hơn trong dữ liệu.
+
+• Vì correlation chỉ đo quan hệ tuyến tính, các biến như affordability ratio cần xem thêm default rate theo bin.
+
+7. Mean default rate by quantile/bin
+
+Default rate theo quantile là deliverable quan trọng hơn correlation khi trình bày với business. Thay vì nói correlation là 0.03 hay -0.16, ta chia biến thành các nhóm giá trị và xem tỷ lệ default của từng nhóm. Cách này trực quan hơn và nối trực tiếp sang dashboard/diagnostic analytics.
+
+Variable
+
+Bin
+
+N
+
+Value min
+
+Value max
+
+Default rate
+
+CREDIT_INCOME_RATIO
+
+1
+
+61,539
+
+0.0048
+
+1.8182
+
+7.34%
+
+CREDIT_INCOME_RATIO
+
+2
+
+61,502
+
+1.8184
+
+2.7640
+
+8.57%
+
+CREDIT_INCOME_RATIO
+
+3
+
+61,466
+
+2.7643
+
+3.9065
+
+8.93%
+
+CREDIT_INCOME_RATIO
+
+4
+
+61,505
+
+3.9065
+
+5.7692
+
+8.28%
+
+CREDIT_INCOME_RATIO
+
+5
+
+61,499
+
+5.7693
+
+84.7368
+
+7.25%
+
+ANNUITY_INCOME_RATIO
+
+1
+
+61,500
+
+0.0002
+
+0.1036
+
+7.20%
+
+ANNUITY_INCOME_RATIO
+
+2
+
+61,507
+
+0.1036
+
+0.1438
+
+7.83%
+
+ANNUITY_INCOME_RATIO
+
+3
+
+61,494
+
+0.1438
+
+0.1857
+
+8.13%
+
+ANNUITY_INCOME_RATIO
+
+4
+
+61,522
+
+0.1857
+
+0.2467
+
+8.70%
+
+ANNUITY_INCOME_RATIO
+
+5
+
+61,476
+
+0.2467
+
+1.8760
+
+8.52%
+
+AGE_YEARS
+
+1
+
+61,512
+
+20.5038
+
+32.0164
+
+11.28%
+
+AGE_YEARS
+
+2
+
+61,504
+
+32.0192
+
+39.4689
+
+9.33%
+
+AGE_YEARS
+
+3
+
+61,509
+
+39.4716
+
+47.1458
+
+7.85%
+
+AGE_YEARS
+
+4
+
+61,491
+
+47.1485
+
+56.0548
+
+6.74%
+
+AGE_YEARS
+
+5
+
+61,495
+
+56.0575
+
+69.0732
+
+5.16%
+
+EXT_SOURCE_2
+
+1
+
+61,371
+
+0.0000
+
+0.3398
+
+15.21%
+
+EXT_SOURCE_2
+
+2
+
+61,371
+
+0.3398
+
+0.5122
+
+9.16%
+
+EXT_SOURCE_2
+
+3
+
+61,371
+
+0.5122
+
+0.6083
+
+7.04%
+
+EXT_SOURCE_2
+
+4
+
+61,377
+
+0.6083
+
+0.6821
+
+5.37%
+
+EXT_SOURCE_2
+
+5
+
+61,361
+
+0.6821
+
+0.8550
+
+3.59%
+
+• CREDIT_INCOME_RATIO và ANNUITY_INCOME_RATIO nên được đọc theo nhóm vì quan hệ với default có thể không tuyến tính.
+
+• CREDIT_INCOME_RATIO có pattern không đơn giản là “vay/thu nhập càng cao thì default càng cao”. Default rate tăng từ bin thấp lên bin giữa, sau đó giảm ở bin cao nhất. Điều này có thể do nhóm ratio cực cao không đồng nhất: một phần là khách hàng thu nhập thấp vay khoản nhỏ, một phần có cấu trúc sản phẩm/hồ sơ khác. Vì vậy Step 4 chỉ ghi nhận pattern phi tuyến và chuyển sang Step 7 diagnostic để kiểm chứng khi xét nhiều biến cùng lúc.
+
+• AGE_YEARS theo bin giúp xem nhóm tuổi nào có default rate cao/thấp hơn, nhưng không dùng demographic làm rule từ chối trực tiếp.
+
+• EXT_SOURCE_2 theo bin thường dễ trình bày: điểm thấp hơn có xu hướng default cao hơn.
+
+• Kết quả binning này là cầu nối trực tiếp sang Power BI dashboard ở Step 7.
+
+8. Correlation matrix và high-correlation flag
+
+Step 4 chỉ flag tương quan cao giữa các feature selected trong báo cáo để cảnh báo sơ bộ. Đây chưa phải phân tích đa cộng tuyến đầy đủ trên toàn bộ dataset. Các kỹ thuật như VIF hoặc regularization thuộc bước chuẩn bị modeling ở Step 8. Ở Step 4, mục tiêu chỉ là biết cặp biến đại diện nào gần như đo cùng một thông tin.
+
+Feature 1
+
+Feature 2
+
+Correlation
+
+Ý nghĩa
+
+AMT_CREDIT
+
+AMT_GOODS_PRICE
+
+0.9870
+
+Hai biến có thể mang thông tin trùng lặp; cần cẩn thận khi dùng chung trong model/diagnostic.
+
+Kết quả chỉ có một cặp vượt ngưỡng trong nhóm selected variables: AMT_CREDIT và AMT_GOODS_PRICE với correlation khoảng 0.987. Điều này hợp lý vì hai biến đều mô tả quy mô khoản vay/hàng hóa. Nếu chạy trên toàn bộ feature sau Step 5, số cặp tương quan cao chắc chắn sẽ nhiều hơn, nhưng đó là phạm vi của Step 8 modeling preparation, không phải Step 4.
+
+9. Output của Step 4
+
+Step 4 tạo ra các output phục vụ cả báo cáo và các bước sau. Điểm quan trọng là mỗi output có vai trò rõ ràng: bảng stats để mô tả, point-biserial để scan nhanh, quantile default rate để diễn giải business, distribution split by TARGET để so sánh hai nhóm và high-correlation flag để cảnh báo feature trùng thông tin.
+
+Output
+
+File
+
+Dùng để làm gì
+
+Descriptive statistics
+
+step4_selected_descriptive_statistics.csv
+
+Bảng thống kê mô tả có đủ metric Excel + P25/P75/P90/P95/P99/%Missing.
+
+Mean split by TARGET
+
+step4_mean_split_by_target.csv
+
+So sánh mean của nhóm TARGET=0 và TARGET=1.
+
+Point-biserial correlation
+
+step4_point_biserial_target_correlation.csv
+
+Scan nhanh biến numeric liên quan TARGET.
+
+Default rate by quantile
+
+step4_default_rate_by_quantile.csv
+
+Diễn giải business theo nhóm giá trị.
+
+High feature correlations
+
+step4_high_feature_correlation_pairs.csv
+
+Flag cặp feature tương quan cao >0.8.
+
+Distribution split by TARGET
+
+step4_distribution_split_by_target.png
+
+So sánh phân phối TARGET=0 vs TARGET=1.
+
+10. Kết luận Step 4
+
+Step 4 cho thấy dữ liệu tín dụng có đặc điểm lệch mạnh ở nhóm biến tài chính, nhiều biến có percentile cao quan trọng hơn max, và một số biến có missing rate cần diễn giải cẩn thận. Point-Biserial correlation giúp scan nhanh mối liên hệ với TARGET, nhưng default rate theo quantile và distribution split by TARGET mới là phần dễ diễn giải hơn cho business.
+
+Kết quả Step 4 không phải kết luận cuối cùng về nguyên nhân default. Đây là lớp mô tả định lượng sau cleaning, giúp chọn nhóm biến đáng đưa sang Step 5 feature engineering, Step 7 diagnostic analytics, Step 6 dashboard và Step 8 machine learning. Những biến như affordability ratio, age/employment, EXT_SOURCE và financial amount sẽ tiếp tục được kiểm chứng sâu hơn ở các bước sau.
+
+Code triển khai của Chương 4
+
+Các đoạn code dưới đây là snippet cốt lõi theo từng mục nhỏ trong chương, không phải dump toàn bộ script. Mục tiêu là cho người đọc thấy đoạn code nào tạo ra loại kết quả nào.
+
+4.1. Code tính bảng thống kê mô tả đầy đủ
+
+Mục đích: Mục đích: tạo bảng giống yêu cầu Excel/statistics: Count, Missing, Mean, Std Error, Median, Mode, Std, Variance, Skew, Kurt, Range, Min, P25/P75/P90/P95/P99, Max, Sum, CI 95%.
+
+from scipy import stats
+
+import numpy as np
+
+import pandas as pd
+
+def descriptive_stats(df, cols):
+
+    rows = []
+
+    for col in cols:
+
+        s = pd.to_numeric(df[col], errors="coerce")
+
+        x = s.dropna()
+
+        n = len(x)
+
+        std = x.std(ddof=1)
+
+        se = std / np.sqrt(n) if n > 0 else np.nan
+
+        rows.append({
+
+            "Variable": col,
+
+            "Count": n,
+
+            "%Missing": s.isna().mean(),
+
+            "Mean": x.mean(),
+
+            "Std Error": se,
+
+            "Median": x.median(),
+
+            "Mode": x.mode().iloc[0] if not x.mode().empty else np.nan,
+
+            "Std": std,
+
+            "Sample Variance": x.var(ddof=1),
+
+            "Skew": x.skew(),
+
+            "Kurt": x.kurt(),
+
+            "Range": x.max() - x.min(),
+
+            "Min": x.min(),
+
+            "P25": x.quantile(0.25),
+
+            "P75": x.quantile(0.75),
+
+            "P90": x.quantile(0.90),
+
+            "P95": x.quantile(0.95),
+
+            "P99": x.quantile(0.99),
+
+            "Max": x.max(),
+
+            "Sum": x.sum(),
+
+            "Confidence Level 95%": 1.96 * se if n > 1 else np.nan,
+
+        })
+
+    return pd.DataFrame(rows)
+
+selected_cols = [
+
+    "AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY",
+
+    "CREDIT_INCOME_RATIO", "ANNUITY_INCOME_RATIO",
+
+    "AGE_YEARS", "EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3",
+
+]
+
+desc_table = descriptive_stats(train_clean, selected_cols)
+
+display(desc_table)
+
+4.2. Code tính tương quan với TARGET
+
+Mục đích: Mục đích: vì TARGET là 0/1, Pearson với numeric tương đương point-biserial correlation; dấu dương nghĩa là biến tăng thì TARGET=1 có xu hướng cao hơn.
+
+TARGET = "TARGET"
+
+target_corr_rows = []
+
+for col in selected_cols:
+
+    tmp = train_clean[[TARGET, col]].dropna()
+
+    corr = tmp[col].corr(tmp[TARGET])
+
+    target_corr_rows.append({
+
+        "Variable": col,
+
+        "N used": len(tmp),
+
+        "%Missing": train_clean[col].isna().mean(),
+
+        "Corr with TARGET": corr,
+
+        "Direction": "higher value -> higher default" if corr > 0 else "higher value -> lower default",
+
+    })
+
+target_corr = (
+
+    pd.DataFrame(target_corr_rows)
+
+    .assign(abs_corr=lambda d: d["Corr with TARGET"].abs())
+
+    .sort_values("abs_corr", ascending=False)
+
+)
+
+display(target_corr)
+
+4.3. Code chia bin và tính default rate theo nhóm
+
+Mục đích: Mục đích: correlation chỉ đo tuyến tính; binning giúp phát hiện quan hệ phi tuyến như credit-income ratio.
+
+def default_rate_by_quantile(df, variable, q=5):
+
+    tmp = df[[variable, TARGET]].dropna().copy()
+
+    tmp["bin"] = pd.qcut(tmp[variable], q=q, duplicates="drop")
+
+    return (
+
+        tmp.groupby("bin", observed=True)
+
+        .agg(
+
+            n=(TARGET, "size"),
+
+            default_rate=(TARGET, "mean"),
+
+            value_min=(variable, "min"),
+
+            value_max=(variable, "max"),
+
+            value_mean=(variable, "mean"),
+
+        )
+
+        .reset_index()
+
+    )
+
+credit_income_bins = default_rate_by_quantile(train_clean, "CREDIT_INCOME_RATIO", q=5)
+
+age_bins = default_rate_by_quantile(train_clean, "AGE_YEARS", q=5)
+
+display(credit_income_bins)
+
+display(age_bins)
+
+4.4. Code so sánh trung bình theo TARGET
+
+Mục đích: Mục đích: xem biến có khác biệt giữa nhóm non-default và default hay không trước khi đưa sang Diagnostic.
+
+mean_split = []
+
+for col in selected_cols:
+
+    tmp = train_clean[[TARGET, col]].dropna()
+
+    mean_0 = tmp.loc[tmp[TARGET] == 0, col].mean()
+
+    mean_1 = tmp.loc[tmp[TARGET] == 1, col].mean()
+
+    mean_split.append({
+
+        "Variable": col,
+
+        "Mean TARGET=0": mean_0,
+
+        "Mean TARGET=1": mean_1,
+
+        "Difference": mean_1 - mean_0,
+
+    })
+
+mean_split_df = pd.DataFrame(mean_split)
+
+display(mean_split_df)
+
+Chương 5 — Master Table & Feature Engineering
+
+Vai trò trong pipeline: Aggregate lịch sử về SK_ID_CURR, tạo master table và validate không duplicate.
+
+Liên kết với chương sau: Master table là nguồn dữ liệu thống nhất cho Power BI Dashboard, Diagnostic Analytics và Machine Learning.
+
+STEP 5 — AGGREGATE & FEATURE ENGINEERING: TẠO MASTER TABLE DUY NHẤT
+
+Step 5 là bước chuyển dữ liệu từ nhiều bảng quan hệ sang một bảng phân tích duy nhất ở cấp khách hàng/hồ sơ vay. Nếu Step 2 trả lời 'dữ liệu có những bảng nào', Step 3 trả lời 'dữ liệu cần làm sạch gì', Step 4 trả lời 'các biến quan trọng đang phân bố như thế nào', thì Step 5 trả lời câu hỏi vận hành: làm sao biến toàn bộ dữ liệu đó thành một bảng chuẩn để Power BI, Diagnostic Analytics và Machine Learning dùng chung.
+
+Hình 5.1 - Pipeline tạo MASTER TABLE từ raw/history tables.
+
+1. Mục đích của Step 5
+
+Tạo một bảng phân tích cuối cùng có grain thống nhất: một dòng tương ứng với một SK_ID_CURR.
+
+Tổng hợp các bảng one-to-many về cấp khách hàng trước khi merge, tránh làm nhân bản hồ sơ vay.
+
+Tạo các biến phân tích có ý nghĩa business: khả năng chi trả, lịch sử tín dụng, hành vi trả góp, thẻ tín dụng và tín hiệu rủi ro.
+
+Tạo cùng một nguồn dữ liệu cho Step 6 Dashboard, Step 7 Diagnostic Analytics và Step 8 Machine Learning.
+
+Thông điệp chínhStep 5 không phải là bước vẽ chart và cũng không phải bước train model. Đây là bước xây nền dữ liệu. Nếu MASTER TABLE sai grain hoặc merge sai, toàn bộ dashboard, diagnostic model và ML model sau đó đều có thể sai.
+
+2. Input và Output của Step 5
+
+Bảng 5.1 - Input data của Step 5
+
+Input table
+
+Grain gốc
+
+Key dùng để liên kết
+
+Vai trò trong Step 5
+
+application_train/test
+
+Một hồ sơ vay hiện tại
+
+SK_ID_CURR
+
+Làm bảng gốc và chứa TARGET ở train
+
+bureau
+
+Một khoản vay cũ ở tổ chức khác
+
+SK_ID_CURR, SK_ID_BUREAU
+
+Tạo feature lịch sử tín dụng ngoài
+
+bureau_balance
+
+Một tháng trạng thái của khoản vay bureau
+
+SK_ID_BUREAU
+
+Tạo feature quá hạn theo tháng
+
+previous_application
+
+Một đơn vay cũ tại Home Credit
+
+SK_ID_CURR, SK_ID_PREV
+
+Tạo approval/refusal history
+
+POS_CASH_balance
+
+Một tháng POS/CASH của khoản vay cũ
+
+SK_ID_PREV
+
+Tạo DPD/POS behavior
+
+installments_payments
+
+Một kỳ hoặc lần thanh toán
+
+SK_ID_PREV
+
+Tạo late payment/underpayment behavior
+
+credit_card_balance
+
+Một tháng thẻ tín dụng
+
+SK_ID_PREV
+
+Tạo utilization, DPD, balance/payment behavior
+
+Bảng 5.2 - Output chính thức của Step 5
+
+name
+
+path
+
+rows
+
+columns
+
+final_customer_analysis_table
+
+final_customer_analysis_table.csv.gz
+
+356255
+
+271
+
+final_customer_analysis_train
+
+final_customer_analysis_train.csv.gz
+
+307511
+
+271
+
+final_customer_analysis_test
+
+final_customer_analysis_test.csv.gz
+
+48744
+
+271
+
+3. Nguyên tắc thiết kế MASTER TABLE
+
+Bảng 5.3 - Design principles
+
+#
+
+Nguyên tắc
+
+Giải thích
+
+1
+
+Giữ grain cấp khách hàng/hồ sơ vay
+
+Bảng cuối phải có một dòng cho mỗi SK_ID_CURR. Đây là điều kiện bắt buộc để default rate không bị sai.
+
+2
+
+Aggregate trước, merge sau
+
+Các bảng lịch sử có nhiều dòng cho một khách hàng. Vì vậy phải groupby về SK_ID_CURR trước khi join vào bảng chính.
+
+3
+
+Không gán mọi missing lịch sử bằng 0
+
+Không có lịch sử thẻ tín dụng khác với có thẻ nhưng số dư bằng 0. Vì vậy cần tạo HAS_HISTORY flag.
+
+4
+
+Dùng safe ratio
+
+Các tỷ lệ như debt/credit, payment/installment, utilization phải tránh chia cho 0 để không sinh infinity.
+
+5
+
+Count/flag có thể fill 0, mean/rate cần giữ ngữ cảnh
+
+Nếu khách hàng không có bản ghi lịch sử, count = 0 hợp lý; nhưng mean/rate thiếu lịch sử cần được đọc kèm HAS_HISTORY flag.
+
+6
+
+Train/test chỉ split sau khi tạo bảng chung
+
+Điều này giúp hai tập có cùng schema. Train có TARGET, test không có TARGET.
+
+4. Aggregation theo từng nguồn dữ liệu
+
+Bảng 5.4 - Số lượng feature được tạo theo nguồn dữ liệu
+
+Nguồn feature
+
+Số feature
+
+Ví dụ feature
+
+credit_card_balance
+
+31
+
+CC_MONTH_COUNT, CC_PREV_COUNT, CC_MONTHS_BALANCE_RECENT, CC_MONTHS_BALANCE_OLDEST, CC_ACTIVE_MONTH_COUNT, CC_COMPLETED_MONTH_COUNT, CC_ZERO_LIMIT_MONTH_COUNT, CC_UTILIZATION_GT_1_MONTH_COUNT, CC_NEGATIVE_BALANCE_MONTH_COUNT, CC_AMT_BALANCE_MEAN, CC_AMT_BALANCE_MAX, CC_AMT_BALANCE_SUM
+
+previous_application
+
+26
+
+PREV_APP_COUNT, PREV_APPROVED_COUNT, PREV_REFUSED_COUNT, PREV_CANCELED_COUNT, PREV_UNUSED_OFFER_COUNT, PREV_ZERO_APPLICATION_COUNT, PREV_ZERO_CREDIT_COUNT, PREV_AMT_APPLICATION_SUM, PREV_AMT_APPLICATION_MEAN, PREV_AMT_APPLICATION_MAX, PREV_AMT_CREDIT_SUM, PREV_AMT_CREDIT_MEAN
+
+bureau
+
+23
+
+BUREAU_LOAN_COUNT, BUREAU_ACTIVE_COUNT, BUREAU_CLOSED_COUNT, BUREAU_BAD_DEBT_COUNT, BUREAU_OVERDUE_LOAN_COUNT, BUREAU_CREDIT_DAY_OVERDUE_MAX, BUREAU_CREDIT_DAY_OVERDUE_MEAN, BUREAU_DAYS_CREDIT_RECENT, BUREAU_DAYS_CREDIT_OLDEST, BUREAU_ENDDATE_FUTURE_COUNT, BUREAU_AMT_CREDIT_SUM_SUM, BUREAU_AMT_CREDIT_SUM_MEAN
+
+POS_CASH_balance
+
+20
+
+POS_MONTH_COUNT, POS_PREV_COUNT, POS_MONTHS_BALANCE_RECENT, POS_MONTHS_BALANCE_OLDEST, POS_ACTIVE_MONTH_COUNT, POS_COMPLETED_MONTH_COUNT, POS_DEMAND_MONTH_COUNT, POS_DPD_MONTH_COUNT, POS_DPD_DEF_MONTH_COUNT, POS_SK_DPD_MAX, POS_SK_DPD_MEAN, POS_SK_DPD_DEF_MAX
+
+installments_payments
+
+18
+
+INST_PAYMENT_COUNT, INST_PREV_COUNT, INST_LATE_PAYMENT_COUNT, INST_UNDERPAYMENT_COUNT, INST_PAYMENT_MISSING_COUNT, INST_DAYS_LATE_POSITIVE_SUM, INST_DAYS_LATE_POSITIVE_MEAN, INST_DAYS_LATE_POSITIVE_MAX, INST_DAYS_EARLY_POSITIVE_MEAN, INST_AMT_INSTALMENT_SUM, INST_AMT_INSTALMENT_MEAN, INST_AMT_PAYMENT_SUM
+
+application_cleaned
+
+16
+
+CODE_GENDER_UNKNOWN_FLAG, DAYS_EMPLOYED_ANOM_FLAG, APP_PROPERTY_MISSING_COUNT, APP_PROPERTY_MISSING_RATIO, APP_PROPERTY_ANY_MISSING_FLAG, APP_OWN_CAR_AGE_MISSING_FLAG, APP_AGE_YEARS, APP_EMPLOYED_YEARS, APP_REGISTRATION_YEARS, APP_ID_PUBLISH_YEARS, APP_CREDIT_INCOME_RATIO, APP_ANNUITY_INCOME_RATIO, APP_LAST_PHONE_CHANGE_YEARS
+
+bureau_balance
+
+8
+
+BB_MONTH_COUNT, BB_MONTHS_BALANCE_MIN, BB_MONTHS_BALANCE_MAX, BB_OVERDUE_MONTH_COUNT, BB_BAD_STATUS_MONTH_COUNT, BB_MAX_STATUS, BB_OVERDUE_MONTH_RATE, BB_BAD_STATUS_MONTH_RATE
+
+Hình 5.2 - Feature count by source.
+
+Nhìn từ feature count, nhóm thẻ tín dụng tạo nhiều feature nhất vì bảng này có dữ liệu theo tháng và nhiều biến hành vi như balance, utilization, drawing, payment và DPD. Tuy nhiên coverage của thẻ tín dụng thấp, nên nhóm feature này cần được dùng cùng biến HAS_CREDIT_CARD_HISTORY để tránh hiểu nhầm missing là không có rủi ro.
+
+Application features: tuổi, số năm đi làm, tỷ lệ khoản vay/thu nhập, tỷ lệ trả góp/thu nhập, missing property flag.
+
+Bureau features: số khoản vay ngoài Home Credit, số khoản active/closed, overdue count, debt-to-credit ratio, số khoản có enddate tương lai.
+
+Bureau balance features: số tháng lịch sử, tỷ lệ tháng quá hạn, tỷ lệ trạng thái xấu.
+
+Previous application features: số đơn cũ, approved/refused count, approval/refusal rate, tỷ lệ credit/application.
+
+Installment features: số lần trả chậm, tỷ lệ trả chậm, số ngày trễ trung bình/tối đa, underpayment count/rate, payment ratio.
+
+POS/CASH features: DPD month count, DPD rate, active/completed month count.
+
+Credit card features: utilization mean/max, balance, receivable, drawing, DPD, zero limit month rate.
+
+4.1. Giải thích vì sao MASTER TABLE có 271 cột
+
+Bảng 5.4A - Reconciliation số cột trong MASTER TABLE
+
+Thành phần
+
+Số cột
+
+Giải thích
+
+Application raw columns
+
+122
+
+Các cột gốc từ application_train, bao gồm SK_ID_CURR và TARGET.
+
+IS_TRAIN flag
+
+1
+
+Cột đánh dấu dòng thuộc train hay test sau khi concat application_train/test.
+
+Application engineered features
+
+16
+
+Tuổi, số năm đi làm, ratio tài chính, property missing flags, phone-change years.
+
+Historical aggregate features
+
+126
+
+Tổng feature aggregate từ bureau, bureau_balance, previous_application, POS/CASH, installments và credit_card.
+
+HAS_HISTORY flags
+
+6
+
+Cờ cho biết khách hàng có hay không có lịch sử ở từng nguồn phụ.
+
+Tổng cộng
+
+271
+
+Số cột của MASTER TABLE cuối cùng.
+
+Điểm dễ gây nhầm là bảng feature source ban đầu liệt kê 15 application engineered features, nhưng trong final header có thêm `APP_LAST_PHONE_CHANGE_YEARS`. Vì vậy số feature application thực tế là 16. Khi cộng 122 cột gốc, 1 cột IS_TRAIN, 16 feature application, 126 feature lịch sử và 6 HAS_HISTORY flags, tổng cộng đúng bằng 271 cột.
+
+4.2. Traceability từ Cleaning Rules Step 3 sang Feature Engineering Step 5
+
+Bảng 5.4B - Step 3 cleaning contract traceability
+
+Rule từ Step 3
+
+Dấu vết trong Step 5
+
+Trạng thái
+
+Ý nghĩa
+
+DAYS_EMPLOYED = 365243
+
+DAYS_EMPLOYED_ANOM_FLAG, APP_EMPLOYED_YEARS
+
+Đã thực thi
+
+Không để sentinel 365243 làm sai số năm đi làm; đồng thời giữ lại tín hiệu nhóm đặc biệt.
+
+CODE_GENDER = XNA
+
+CODE_GENDER_UNKNOWN_FLAG
+
+Đã thực thi
+
+Giữ dấu vết nhóm gender không xác định, tránh coi XNA là category giới tính bình thường.
+
+Property variables missing cao
+
+APP_PROPERTY_MISSING_COUNT, APP_PROPERTY_MISSING_RATIO, APP_PROPERTY_ANY_MISSING_FLAG
+
+Đã thực thi
+
+Missing thông tin tài sản được giữ như một tín hiệu, không xóa cột hàng loạt.
+
+Không có lịch sử ở bảng phụ
+
+HAS_BUREAU_HISTORY, HAS_BUREAU_BALANCE_HISTORY, HAS_PREVIOUS_APPLICATION, HAS_POS_CASH_HISTORY, HAS_INSTALLMENT_HISTORY, HAS_CREDIT_CARD_HISTORY
+
+Đã thực thi
+
+Phân biệt 'không có lịch sử' với 'có lịch sử nhưng giá trị bằng 0'.
+
+Credit card zero limit / utilization
+
+CC_ZERO_LIMIT_MONTH_COUNT, CC_ZERO_LIMIT_MONTH_RATE, CC_UTILIZATION_MEAN/MAX
+
+Đã thực thi
+
+Tính utilization bằng safe division và giữ tín hiệu tháng có hạn mức bằng 0.
+
+bureau.DAYS_CREDIT_ENDDATE dương
+
+BUREAU_ENDDATE_FUTURE_COUNT
+
+Đã thực thi
+
+Không tự động xem ngày kết thúc dương là lỗi; biến thành tín hiệu khoản vay còn kỳ hạn tương lai.
+
+bureau.DAYS_CREDIT_UPDATE dương
+
+Chưa có cột explicit trong MASTER TABLE 271 cột
+
+Carry-forward control
+
+Rule đã được xác định ở Step 3; nếu regenerate master table nên thêm BUREAU_CREDIT_UPDATE_POSITIVE_COUNT hoặc xử lý clean trước aggregation.
+
+bureau debt > credit
+
+BUREAU_DEBT_CREDIT_RATIO_MEAN/MAX, BUREAU_DEBT_TO_CREDIT_SUM_RATIO
+
+Thực thi gián tiếp
+
+Tỷ lệ nợ/tín dụng đã được đưa vào, nhưng flag explicit debt_greater_than_credit_count nên được bổ sung nếu cần audit rule rõ hơn.
+
+bureau_balance.STATUS
+
+BB_OVERDUE_MONTH_COUNT/RATE, BB_BAD_STATUS_MONTH_COUNT/RATE, BB_MAX_STATUS
+
+Đã thực thi
+
+STATUS được chuyển thành mức độ quá hạn/trạng thái xấu để aggregate theo khách hàng.
+
+installments.DAYS_ENTRY_PAYMENT cực xa
+
+INST_DAYS_LATE_POSITIVE_*, INST_PAYMENT_MISSING_COUNT
+
+Thực thi một phần
+
+Delay features đã được tạo; nếu regenerate nên thêm INST_ENTRY_PAYMENT_EXTREME_COUNT/RATE để audit anomaly đã phát hiện ở Step 3.
+
+Lưu ý kiểm soátBảng traceability này rất quan trọng vì nó nối Step 3 và Step 5. Những rule có trạng thái 'carry-forward' hoặc 'thực thi một phần' không được dùng để tuyên bố là đã xử lý hoàn toàn; chúng là các điểm cần bổ sung nếu tái tạo MASTER TABLE phiên bản tiếp theo.
+
+5. Kiểm soát rủi ro merge sai
+
+Bảng 5.5 - Merge validation sau từng nguồn dữ liệu
+
+Nguồn merge
+
+Rows trước merge
+
+Rows sau merge
+
+Unique SK_ID_CURR trước
+
+Unique SK_ID_CURR sau
+
+History flag
+
+Số KH có lịch sử
+
+bureau
+
+356255
+
+356255
+
+356255
+
+356255
+
+HAS_BUREAU_HISTORY
+
+305811
+
+bureau_balance
+
+356255
+
+356255
+
+356255
+
+356255
+
+HAS_BUREAU_BALANCE_HISTORY
+
+134542
+
+previous_application
+
+356255
+
+356255
+
+356255
+
+356255
+
+HAS_PREVIOUS_APPLICATION
+
+338857
+
+POS_CASH_balance
+
+356255
+
+356255
+
+356255
+
+356255
+
+HAS_POS_CASH_HISTORY
+
+337252
+
+installments_payments
+
+356255
+
+356255
+
+356255
+
+356255
+
+HAS_INSTALLMENT_HISTORY
+
+339587
+
+credit_card_balance
+
+356255
+
+356255
+
+356255
+
+356255
+
+HAS_CREDIT_CARD_HISTORY
+
+103558
+
+Bảng validation cho thấy sau mỗi lần merge, số dòng vẫn giữ nguyên 356,255 và số SK_ID_CURR unique cũng giữ nguyên 356,255. Đây là bằng chứng quan trọng rằng quá trình merge không làm nhân bản khách hàng. Nếu bảng này không pass, dashboard có thể đếm sai customer count, default rate có thể bị méo và model sau này học trên dữ liệu bị duplicate.
+
+6. Historical Coverage sau khi tạo bảng cuối
+
+Bảng 5.6 - Coverage của các nguồn lịch sử
+
+History flag
+
+Coverage
+
+Số KH có lịch sử
+
+HAS_INSTALLMENT_HISTORY
+
+95.32%
+
+339587
+
+HAS_PREVIOUS_APPLICATION
+
+95.12%
+
+338857
+
+HAS_POS_CASH_HISTORY
+
+94.67%
+
+337252
+
+HAS_BUREAU_HISTORY
+
+85.84%
+
+305811
+
+HAS_BUREAU_BALANCE_HISTORY
+
+37.77%
+
+134542
+
+HAS_CREDIT_CARD_HISTORY
+
+29.07%
+
+103558
+
+Hình 5.3 - Historical coverage in final table.
+
+Installment, previous application và POS/CASH đều có coverage trên 94%, nên đây là các nguồn hành vi có độ phủ rất tốt.
+
+Bureau history có coverage 85.84%, phù hợp để đánh giá lịch sử tín dụng ngoài Home Credit.
+
+Bureau balance có coverage 37.77% trên full-base và 29.99% trên train-base; credit card có coverage 29.07% trên full-base và 28.26% trên train-base. Các feature từ hai nguồn này vẫn có giá trị, nhưng phải đọc kèm HAS_HISTORY flag.
+
+Coverage thấp không phải luôn là lỗi dữ liệu. Trong tín dụng, không có lịch sử có thể là một trạng thái kinh doanh riêng: khách hàng mỏng hồ sơ hoặc không sử dụng sản phẩm đó.
+
+7. Validation bảng cuối
+
+Bảng 5.7 - Final table validation
+
+Check
+
+Value
+
+Expected
+
+Status
+
+initial_application_rows
+
+356255
+
+356255
+
+pass
+
+final_rows
+
+356255
+
+356255
+
+pass
+
+final_unique_SK_ID_CURR
+
+356255
+
+356255
+
+pass
+
+train_rows
+
+307511
+
+307511
+
+pass
+
+test_rows
+
+48744
+
+48744
+
+pass
+
+target_non_missing_train
+
+307511
+
+307511
+
+pass
+
+target_non_missing_test
+
+0
+
+0
+
+pass
+
+Hình 5.4 - Target distribution sau khi tạo final train.
+
+Kết luận validationTất cả kiểm tra đều pass: final table có 356,255 dòng và 356,255 SK_ID_CURR unique; train có 307,511 dòng và TARGET đầy đủ; test có 48,744 dòng và không có TARGET. Điều này đúng với bản chất dữ liệu Kaggle: test dùng để submit dự đoán, còn đánh giá model nội bộ phải dùng validation split từ train.
+
+8. Missing trong MASTER TABLE sau aggregation
+
+Bảng 5.8 - Top missing columns sau khi tạo MASTER TABLE
+
+Column
+
+Missing count
+
+Missing %
+
+CC_PAYMENT_CURRENT_MEAN
+
+284135
+
+79.76%
+
+CC_UTILIZATION_MAX
+
+253810
+
+71.24%
+
+CC_UTILIZATION_MEAN
+
+253810
+
+71.24%
+
+CC_DPD_MONTH_RATE
+
+252697
+
+70.93%
+
+CC_SK_DPD_MEAN
+
+252697
+
+70.93%
+
+CC_UTILIZATION_GT_1_MONTH_RATE
+
+252697
+
+70.93%
+
+CC_ZERO_LIMIT_MONTH_RATE
+
+252697
+
+70.93%
+
+CC_SK_DPD_DEF_MEAN
+
+252697
+
+70.93%
+
+CC_TOTAL_RECEIVABLE_MEAN
+
+252697
+
+70.93%
+
+CC_SK_DPD_MAX
+
+252697
+
+70.93%
+
+CC_SK_DPD_DEF_MAX
+
+252697
+
+70.93%
+
+CC_MONTHS_BALANCE_OLDEST
+
+252697
+
+70.93%
+
+CC_TOTAL_RECEIVABLE_MAX
+
+252697
+
+70.93%
+
+CC_MONTHS_BALANCE_RECENT
+
+252697
+
+70.93%
+
+CC_DRAWINGS_CURRENT_MEAN
+
+252697
+
+70.93%
+
+Hình 5.5 - Top missing columns in final table.
+
+Các biến missing cao nhất chủ yếu thuộc nhóm credit card. Đây là kết quả hợp lý vì chỉ khoảng 29.07% khách hàng full-base và 28.26% khách hàng train-base có lịch sử thẻ tín dụng. Vì vậy missing ở `CC_UTILIZATION_MEAN`, `CC_DPD_MONTH_RATE` hoặc `CC_TOTAL_RECEIVABLE_MEAN` không nên được hiểu đơn giản là lỗi. Khi dùng cho dashboard hoặc model, các biến này cần được đọc cùng `HAS_CREDIT_CARD_HISTORY`.
+
+8.1. Fill strategy: khi nào fill 0, khi nào giữ NaN?
+
+Bảng 5.8A - Fill strategy sau aggregation
+
+Nhóm feature
+
+Ví dụ
+
+Chiến lược trong MASTER TABLE
+
+Lý do
+
+Count / Sum / Flag / HAS_HISTORY
+
+BUREAU_LOAN_COUNT, INST_LATE_PAYMENT_COUNT, CC_ZERO_LIMIT_MONTH_COUNT, HAS_CREDIT_CARD_HISTORY
+
+Fill 0 khi không có lịch sử hoặc không có sự kiện
+
+0 ở đây có nghĩa business rõ ràng: không có record, không có event, hoặc flag không xảy ra.
+
+Mean / Max / Min / Rate / Ratio
+
+CC_UTILIZATION_MEAN, BB_OVERDUE_MONTH_RATE, BUREAU_DEBT_CREDIT_RATIO_MEAN
+
+Giữ NaN nếu khách hàng không có lịch sử tương ứng
+
+NaN ở đây nghĩa là không quan sát được, không phải giá trị bằng 0. Gán 0 sẽ làm sai trung bình và sai model.
+
+Application ratio
+
+APP_CREDIT_INCOME_RATIO, APP_ANNUITY_INCOME_RATIO
+
+Dùng safe division; nếu mẫu số bằng 0 thì giữ NaN
+
+Tránh infinity và tránh tạo giá trị giả không có ý nghĩa tài chính.
+
+Dashboard / Power BI
+
+Các chart mean/rate trên feature có NaN
+
+Power BI thường bỏ qua blank trong phép average
+
+Vì vậy chart của low-coverage feature đang mô tả nhóm có lịch sử, cần đọc cùng HAS_HISTORY.
+
+Machine Learning
+
+LightGBM/CatBoost/XGBoost
+
+Xử lý missing ở Step 8 theo strategy riêng
+
+Không ép toàn bộ NaN thành 0 ở Step 5 để tránh làm mất ý nghĩa missing history.
+
+9. MASTER TABLE dùng cho các bước sau như thế nào?
+
+Bảng 5.9 - Downstream consumption map
+
+Bước sau
+
+Input từ Step 5
+
+Cách sử dụng
+
+Step 7 - Diagnostic Analytics
+
+final_customer_analysis_train.csv.gz
+
+Dùng train vì cần TARGET để kiểm chứng pattern, odds ratio, lift và ranking risk.
+
+Step 6 - Power BI Dashboard
+
+final_customer_analysis_train.csv.gz
+
+Dùng train để visualize default rate theo segment vì train có TARGET.
+
+Step 8 - Machine Learning
+
+final_customer_analysis_train/test.csv.gz
+
+Train dùng để train/validation; test dùng để tạo prediction/submission, không dùng để tính performance vì không có TARGET.
+
+10. Nhận xét và đánh giá Senior DA
+
+Step 5 là bước có rủi ro kỹ thuật cao nhất trước dashboard/model, vì sai merge thường không báo lỗi nhưng làm sai toàn bộ kết quả.
+
+Kết quả validation cho thấy pipeline đã giữ đúng số dòng và đúng unique key, nên có thể tin MASTER TABLE là nền hợp lệ cho phân tích tiếp theo.
+
+Nhóm payment/installment có coverage cao và gần với hành vi tài chính thực tế, nên là nhóm feature rất quan trọng cho dashboard và diagnostic.
+
+Nhóm credit card có nhiều feature nhưng coverage thấp; nhóm này nên được dùng như một tín hiệu bổ sung, không nên diễn giải độc lập.
+
+Các ratio feature như credit-income, annuity-income, debt-credit, utilization giúp chuyển từ số tiền tuyệt đối sang áp lực tài chính tương đối. Đây là cách đọc phù hợp hơn trong credit risk.
+
+MASTER TABLE không thay thế tư duy phân tích. Nó chỉ đảm bảo mọi bước sau cùng nói chuyện trên một đơn vị phân tích thống nhất.
+
+11. Kết luận Step 5
+
+Step 5 đã chuyển dữ liệu Home Credit từ nhiều bảng quan hệ, nhiều cấp độ lịch sử sang một MASTER TABLE duy nhất ở cấp SK_ID_CURR. Bảng cuối gồm 356,255 khách hàng/hồ sơ, 271 cột, trong đó train có 307,511 dòng và test có 48,744 dòng. Các kiểm tra validation đều pass, chứng minh quá trình aggregate và merge không làm nhân bản khách hàng. Từ thời điểm này, project có một nguồn dữ liệu chuẩn để xây dashboard, kiểm chứng diagnostic và train Machine Learning.
+
+Coverage đã kiểm chứng lại theo train/test/full
+
+Các tỷ lệ coverage phải luôn ghi rõ base. Dashboard và Diagnostic dùng train-base vì chỉ train có TARGET. Master table có thể báo full-base để kiểm tra engineering, nhưng không được trộn lẫn hai base khi thuyết trình.
+
+Source
+
+Train coverage
+
+Test coverage
+
+Full coverage
+
+Ghi chú diễn giải
+
+bureau_history
+
+85.69%
+
+86.82%
+
+85.84%
+
+Ổn định giữa train/test; dùng được như tín hiệu lịch sử tín dụng.
+
+bureau_balance_history
+
+29.99%
+
+86.80%
+
+37.77%
+
+Không phải lỗi flag; raw data test có bureau_balance coverage rất cao. Khi nói dashboard/diagnostic phải dùng train-base 29.99%.
+
+previous_application
+
+94.65%
+
+98.06%
+
+95.12%
+
+Coverage cao; phù hợp để tạo approval/refusal history.
+
+installment_history
+
+94.84%
+
+98.36%
+
+95.32%
+
+Coverage cao; payment behavior là nhóm tín hiệu rất quan trọng.
+
+pos_cash_history
+
+94.12%
+
+98.08%
+
+94.67%
+
+Coverage cao; dùng cho POS DPD behavior.
+
+credit_card_history
+
+28.26%
+
+34.16%
+
+29.07%
+
+Coverage thấp; feature thẻ phải đọc cùng HAS_CREDIT_CARD_HISTORY flag.
+
+Senior note: coverage asymmetry là train/test covariate shift
+
+Điểm quan trọng nhất sau khi verify coverage là: đây không phải lỗi flag, nhưng cũng không phải chuyện nhỏ. Sự khác biệt train/test ở bureau_balance là một dạng train/test covariate shift. Train chỉ có 29.99% khách hàng có bureau_balance history, trong khi test có 86.80%. Điều đó làm cho HAS_BUREAU_BALANCE_HISTORY và các BB_* features có khả năng trở thành biến phân biệt train/test. Nếu không kiểm soát, Step 8 ML có thể học pattern phù hợp với train nhưng không generalize tốt sang test.
+
+Dấu hiệu shift
+
+Train
+
+Test
+
+Ý nghĩa senior DA
+
+HAS_BUREAU_BALANCE_HISTORY positive rate
+
+29.99%
+
+86.80%
+
+Flag này gần như phân biệt train/test, không chỉ là một feature lịch sử bình thường.
+
+BB_* missing rate hàm ý
+
+~70.01% thiếu
+
+~13.20% thiếu
+
+Các feature bureau_balance có mức availability khác rất mạnh giữa train và test.
+
+previous_application coverage
+
+94.65%
+
+98.06%
+
+Test có nhiều lịch sử hơn train; shift không chỉ nằm ở bureau_balance.
+
+installment_history coverage
+
+94.84%
+
+98.36%
+
+Payment history cũng cao hơn ở test, cần kiểm tra khi dùng behavior features.
+
+pos_cash_history coverage
+
+94.12%
+
+98.08%
+
+POS/CASH history có cùng hướng shift train < test.
+
+credit_card_history coverage
+
+28.26%
+
+34.16%
+
+Credit card coverage test cao hơn train, dù mức shift nhẹ hơn bureau_balance.
+
+Sửa folder output của Step 5
+
+Canonical output mới của MASTER TABLE là final_customer_analysis_*.csv.gz Folder output cũ của pipeline trước được giữ lại như legacy path để không làm gãy notebook cũ, nhưng tài liệu mới không dùng legacy path đó làm đường dẫn chính.
+
+Kết luận về bureau_balance coverage
+
+Sai khác bureau_balance không phải lỗi tính flag trong MASTER TABLE. Kiểm tra từ raw bureau và bureau_balance cho thấy test set thật sự có bureau_balance coverage rất cao: 42,311/48,744 khách test, tương đương 86.80%. Tuy nhiên kết luận không dừng ở 'không phải bug'. Đây là dấu hiệu covariate shift rất mạnh về history availability, nên mọi bước downstream phải carry-forward guardrail này.
+
+Carry-forward sang Step 7 Diagnostic và Step 8 ML
+
+Step 8 phải chạy adversarial validation ngay đầu modeling để kiểm tra model có phân biệt được train/test không.
+
+Không diễn giải HAS_BUREAU_BALANCE_HISTORY như predictor mạnh nếu nó đồng thời là train/test discriminator mạnh.
+
+Cần so sánh model có và không có nhóm BB_* features để xem performance/feature importance có phụ thuộc quá mức vào bureau_balance availability không.
+
+Feature importance/SHAP phải được đọc cùng data availability. Một feature quan trọng nhưng chỉ đo được trên 30% train không đại diện cho toàn bộ population.
+
+Step 7 Diagnostic khi ước lượng effect của bureau_balance chỉ phản ánh subpopulation có bureau_balance trong train, không nên tổng quát hóa thẳng cho test hoặc toàn danh mục.
+
+Khi trình bày business, nói rõ đây là covariate shift về lịch sử dữ liệu, không phải lỗi tính toán và không phải bằng chứng nhân quả.
+
+Code triển khai của Chương 5
+
+Các đoạn code dưới đây là snippet cốt lõi theo từng mục nhỏ trong chương, không phải dump toàn bộ script. Mục tiêu là cho người đọc thấy đoạn code nào tạo ra loại kết quả nào.
+
+5.1. Code tạo safe ratio feature
+
+Mục đích: Mục đích: tạo biến affordability như credit-income và annuity-income mà không chia lỗi khi mẫu số bằng 0/missing.
+
+def safe_divide(num, den):
+
+    num = pd.to_numeric(num, errors="coerce")
+
+    den = pd.to_numeric(den, errors="coerce")
+
+    return np.where((den > 0) & den.notna(), num / den, np.nan)
+
+app_features = train_clean[["SK_ID_CURR", "AMT_CREDIT", "AMT_ANNUITY", "AMT_INCOME_TOTAL"]].copy()
+
+app_features["CREDIT_INCOME_RATIO"] = safe_divide(app_features["AMT_CREDIT"], app_features["AMT_INCOME_TOTAL"])
+
+app_features["ANNUITY_INCOME_RATIO"] = safe_divide(app_features["AMT_ANNUITY"], app_features["AMT_INCOME_TOTAL"])
+
+5.2. Code aggregate bảng one-to-many về SK_ID_CURR
+
+Mục đích: Mục đích: biến lịch sử nhiều dòng thành feature cấp khách hàng trước khi merge vào master table.
+
+bureau_agg = (
+
+    bureau
+
+    .groupby("SK_ID_CURR")
+
+    .agg(
+
+        BUREAU_LOAN_COUNT=("SK_ID_BUREAU", "nunique"),
+
+        BUREAU_ACTIVE_COUNT=("CREDIT_ACTIVE", lambda s: (s == "Active").sum()),
+
+        BUREAU_OVERDUE_COUNT=("CREDIT_DAY_OVERDUE", lambda s: (s > 0).sum()),
+
+        BUREAU_DEBT_SUM=("AMT_CREDIT_SUM_DEBT", "sum"),
+
+        BUREAU_CREDIT_SUM=("AMT_CREDIT_SUM", "sum"),
+
+    )
+
+    .reset_index()
+
+)
+
+bureau_agg["BUREAU_DEBT_TO_CREDIT_SUM_RATIO"] = safe_divide(
+
+    bureau_agg["BUREAU_DEBT_SUM"],
+
+    bureau_agg["BUREAU_CREDIT_SUM"],
+
+)
+
+bureau_agg["HAS_BUREAU_HISTORY"] = 1
+
+5.3. Code merge validation để tránh nhân bản khách hàng
+
+Mục đích: Mục đích: chứng minh rows và unique SK_ID_CURR không tăng sau merge; nếu tăng là merge sai grain.
+
+master = app_features.copy()
+
+before_rows = len(master)
+
+before_unique = master["SK_ID_CURR"].nunique()
+
+master = master.merge(bureau_agg, on="SK_ID_CURR", how="left")
+
+after_rows = len(master)
+
+after_unique = master["SK_ID_CURR"].nunique()
+
+assert before_rows == after_rows, "Row count changed after merge"
+
+assert before_unique == after_unique, "Unique SK_ID_CURR changed after merge"
+
+merge_validation = pd.DataFrame([{
+
+    "rows_before": before_rows,
+
+    "rows_after": after_rows,
+
+    "unique_before": before_unique,
+
+    "unique_after": after_unique,
+
+    "status": "PASS",
+
+}])
+
+display(merge_validation)
+
+5.4. Code fill strategy sau aggregation
+
+Mục đích: Mục đích: count/flag thiếu lịch sử có thể fill 0; mean/rate/ratio giữ NaN và đọc kèm HAS_HISTORY flag.
+
+count_cols = ["BUREAU_LOAN_COUNT", "BUREAU_ACTIVE_COUNT", "BUREAU_OVERDUE_COUNT"]
+
+flag_cols = ["HAS_BUREAU_HISTORY"]
+
+ratio_cols = ["BUREAU_DEBT_TO_CREDIT_SUM_RATIO"]
+
+master[count_cols] = master[count_cols].fillna(0)
+
+master[flag_cols] = master[flag_cols].fillna(0)
+
+# Do not fill ratio_cols with 0, because no history is not the same as zero burden.
+
+master[ratio_cols] = master[ratio_cols]
+
+Chương 6 — Power BI Dashboard
+
+Vai trò trong pipeline: Dashboard 6 trang để chuyển dữ liệu sạch thành insight business.
+
+Liên kết với chương sau: Dashboard tạo pattern mô tả; Diagnostic Analytics kiểm tra xem pattern đó còn đáng tin khi xét nhiều biến cùng lúc hay không.
+
+STEP 6 — DASHBOARD POWER BI
+
+1. Ghi chú thuật ngữ TARGET/default
+
+TARGET/default đã được định nghĩa đầy đủ ở Chương 1. Trong phần Dashboard, các nhãn 'default' được dùng như cách gọi ngắn cho khách hàng TARGET=1, tức nhóm gặp khó khăn thanh toán theo định nghĩa dữ liệu.
+
+2. Nguồn dữ liệu và vai trò dashboard
+
+Dashboard dùng bảng master sau Step 5, không merge trực tiếp raw tables trong Power BI. Một dòng trong bảng đại diện cho một SK_ID_CURR. Nhờ đó các measure như Customer Count, Default Rate, Late Payment Share, Previous Refused Share hay Risk Segment đều được tính trên cùng một grain.
+
+Vai trò của dashboard là trả lời “dữ liệu đang cho thấy điều gì?”. Những pattern này chưa phải kết luận cuối cùng. Step Diagnostic phía sau sẽ kiểm chứng xem pattern còn đáng tin hay không khi xét nhiều biến cùng lúc.
+
+Layer
+
+Input / Output
+
+Vai trò
+
+Step 5 Master Table
+
+final_customer_analysis_train
+
+Nguồn dữ liệu chính cho Power BI, có TARGET để tính default rate.
+
+Step 6 Dashboard
+
+6 trang Power BI
+
+Trực quan hóa pattern theo profile, affordability, credit history, payment behavior và risk segment.
+
+Step 7 Diagnostic
+
+Diagnostic tables/models
+
+Kiểm chứng pattern bằng thống kê và binary regression.
+
+3. Risk Score methodology — phần bắt buộc để defend trang Phân khúc rủi ro
+
+Risk Score ở dashboard là điểm rule-based tổng hợp từ ba nhóm tín hiệu: khả năng chi trả, lịch sử tín dụng và hành vi thanh toán. Đây không phải xác suất default và cũng không phải output của Machine Learning. Mục đích của score là gom nhiều tín hiệu rủi ro thành nhóm Low / Medium / High / Very High để ưu tiên review.
+
+Điểm trung bình 2.74 nghĩa là trung bình mỗi khách hàng kích hoạt khoảng 2.74 tín hiệu rủi ro theo bộ rule đã định nghĩa. Điểm càng cao nghĩa là khách hàng có càng nhiều dấu hiệu cần kiểm tra kỹ hơn.
+
+Nhóm điểm
+
+Rule cộng điểm
+
+Ý nghĩa
+
+Affordability
+
+Credit-income ratio >2 và <=6; annuity-income ratio >20%
+
+Đo áp lực khoản vay và khoản trả góp so với thu nhập.
+
+Credit history
+
+Không có bureau history; active bureau loans >3; có overdue; debt/credit >50%; previous refusal rate >25%
+
+Đo rủi ro từ lịch sử tín dụng bên ngoài và đơn vay trước.
+
+Payment behavior
+
+Late rate >10%; underpayment >10%; payment ratio <100%; credit utilization >70%; có POS DPD
+
+Đo rủi ro từ hành vi thanh toán đã xảy ra.
+
+Risk Signal Group
+
+Ngưỡng điểm
+
+Cách đọc business
+
+Low signal
+
+Score <= 1
+
+Ít tín hiệu rủi ro, default rate thấp hơn baseline.
+
+Medium signal
+
+Score 2-3
+
+Có một số dấu hiệu cần theo dõi.
+
+High signal
+
+Score 4-5
+
+Nhiều tín hiệu rủi ro, nên ưu tiên review.
+
+Very high signal
+
+Score >= 6
+
+Tập trung nhiều tín hiệu rủi ro, cần review kỹ hoặc stricter policy.
+
+4. Sample size cho nhóm extreme ở trang Hồ sơ khách hàng
+
+Một số nhóm có default rate rất cao nhưng số lượng quan sát rất nhỏ. Vì vậy khi thuyết trình không nên nói “Maternity leave hoặc Unemployed chắc chắn rủi ro cao” như một kết luận mạnh. Cách nói đúng là “dashboard phát hiện tỷ lệ cao ở các nhóm này, nhưng N nhỏ nên chỉ dùng như cảnh báo và cần kiểm chứng thêm”.
+
+Income Type
+
+Default Rate
+
+N
+
+Default Customers
+
+Cách diễn giải
+
+Maternity leave
+
+40.00%
+
+5
+
+2
+
+Tỷ lệ cao nhưng N nhỏ, không dùng làm rule từ chối
+
+Unemployed
+
+36.36%
+
+22
+
+8
+
+Tỷ lệ cao nhưng N nhỏ, không dùng làm rule từ chối
+
+5. Định nghĩa rõ các KPI dễ bị hiểu nhầm
+
+KPI
+
+DAX logic
+
+Không được hiểu nhầm là
+
+Cách nói khi thuyết trình
+
+Late Payment Customer Share
+
+Số khách hàng có INST_LATE_PAYMENT_RATE > 0 / tổng khách hàng
+
+Không phải tỷ lệ số kỳ trả góp bị trễ
+
+50.40% khách hàng từng có lịch sử trả chậm.
+
+Underpayment Customer Share
+
+Số khách hàng có INST_UNDERPAYMENT_RATE > 0 / tổng khách hàng
+
+Không phải tỷ lệ số kỳ trả thiếu
+
+40.70% khách hàng từng có hành vi trả thiếu.
+
+Installment History Share
+
+Số khách hàng có HAS_INSTALLMENT_HISTORY = 1 / tổng khách hàng
+
+Không phải tỷ lệ khoản vay trả góp thành công
+
+94.84% khách hàng có dữ liệu lịch sử trả góp.
+
+Credit Card History %
+
+Số khách hàng có HAS_CREDIT_CARD_HISTORY = 1 / tổng khách hàng
+
+Không phải tỷ lệ đang sở hữu thẻ hiện tại
+
+28.26% có lịch sử thẻ tín dụng trong dữ liệu.
+
+6. Trang 1 — Tổng quan rủi ro
+
+Tổng quan danh mục: quy mô mẫu, default rate, target imbalance, risk signal và heatmap affordability x late payment.
+
+Điểm cần trình bày
+
+Default rate tổng thể là 8.07%, tương đương khoảng 24.825K khách hàng TARGET=1 trong 308K khách hàng train.
+
+Target imbalance rất rõ: non-default khoảng 91.93%, default 8.07%. Đây là lý do dashboard và ML phía sau không nên bị dẫn dắt bởi accuracy.
+
+Heatmap cho thấy khi áp lực tín dụng/thu nhập đi cùng trả chậm, default rate tăng mạnh. Ô 2x-4x và chậm >30% đạt 15.12%.
+
+KPI 40.70% ở trang này cần hiểu là tỷ lệ khách hàng trả thiếu, không phải tỷ lệ kỳ trả thiếu.
+
+Nhận xét business
+
+Lớp 1 - Finding chính: Trang tổng quan xác lập baseline rủi ro của toàn bộ danh mục: default rate là 8.07%, tức khoảng 24.825K khách hàng gặp khó khăn thanh toán trong tập train. Heatmap cho thấy rủi ro tăng rõ khi áp lực vay/thu nhập đi cùng hành vi trả chậm; ví dụ nhóm credit-income 2x-4x và late payment >30% có default rate 15.12%, cao gần gấp đôi baseline.
+
+Lớp 2 - Câu hỏi business được trả lời: Trang này trả lời trực tiếp câu hỏi Step 1 "Tỷ lệ khách hàng gặp khó khăn thanh toán là bao nhiêu?" và "Rủi ro đang tập trung ở những nhóm nào?". Đây là điểm neo để các trang sau không chỉ nói một nhóm "cao" hay "thấp", mà luôn so với baseline 8.07%.
+
+Lớp 3 - Câu hỏi chuyển sang Diagnostic: Diagnostic Analytics cần kiểm tra liệu tương tác giữa affordability và late payment còn mạnh không khi xét đồng thời profile, credit history và payment behavior. Nói cách khác, heatmap mới là bằng chứng mô tả; Step 7 sẽ kiểm tra xem tổ hợp tín hiệu này có thực sự giúp phân biệt rủi ro tốt hơn từng biến riêng lẻ hay không.
+
+7. Trang 2 — Hồ sơ khách hàng
+
+Profile analysis: tuổi, học vấn, loại thu nhập và nghề nghiệp.
+
+Điểm cần trình bày
+
+Nhóm tuổi 20-30 có default rate 11.44%, cao hơn nhóm 61+ là 4.92%. Đây là pattern profile, không phải rule phê duyệt.
+
+Lower secondary có default rate 10.93%, Higher education 5.36%, Academic degree 1.83%.
+
+Maternity leave 40.00% nhưng chỉ N=5; Unemployed 36.36% nhưng chỉ N=22. Hai nhóm này phải trình bày với sample-size caution.
+
+Drivers, Security staff, Laborers có default rate cao hơn, nhưng occupation cũng chỉ nên dùng như tín hiệu profile kết hợp.
+
+Nhận xét business
+
+Lớp 1 - Finding chính: Trang hồ sơ khách hàng cho thấy một số khác biệt profile đáng chú ý: nhóm tuổi 20-30 có default rate 11.44%, cao hơn nhiều so với nhóm 61+ là 4.92%. Pattern này nhất quán với Step 4, nơi AGE_YEARS có tương quan âm khoảng -0.078 với TARGET, nghĩa là tuổi tăng thì xác suất TARGET=1 có xu hướng giảm. Tuy nhiên các nhóm như Maternity leave 40.00% và Unemployed 36.36% có sample size rất nhỏ nên chỉ được xem là cảnh báo, không phải kết luận mạnh.
+
+Lớp 2 - Câu hỏi business được trả lời: Trang này trả lời câu hỏi Step 1 "Nhóm khách hàng nào có default rate cao hơn?". Câu trả lời là profile có liên quan đến rủi ro, nhưng profile chỉ nên dùng để hiểu ngữ cảnh phân khúc, không dùng độc lập làm luật phê duyệt.
+
+Lớp 3 - Câu hỏi chuyển sang Diagnostic: Diagnostic cần kiểm tra AGE, education, occupation và income type còn có ý nghĩa không sau khi kiểm soát affordability, credit history và payment behavior. Nếu hiệu ứng của tuổi biến mất trong full model, age có thể chỉ là proxy cho thu nhập, việc làm hoặc lịch sử thanh toán. Đây cũng là trang cần guardrail fairness rõ nhất: demographic/profile không được dùng làm rule từ chối trực tiếp.
+
+8. Trang 3 — Khả năng chi trả
+
+Affordability analysis: income, credit, annuity, credit-income ratio và annuity-income ratio.
+
+Điểm cần trình bày
+
+Thu nhập trung bình 168.80K, khoản tín dụng trung bình 599.03K, trả góp trung bình 27.11K.
+
+Credit-income ratio 3.96 và annuity-income ratio 0.18 giúp đọc burden tốt hơn amount tuyệt đối.
+
+Default rate theo credit-income không tăng tuyến tính tuyệt đối; nhóm 2x-4x nổi bật hơn một số nhóm rất cao.
+
+Cash loans có default rate 8.35%, cao hơn revolving loans 5.48%.
+
+Nhận xét business
+
+Lớp 1 - Finding chính: Trang khả năng chi trả cho thấy chỉ nhìn số tiền vay là chưa đủ. Thu nhập trung bình là 168.80K, khoản vay trung bình là 599.03K, credit-income ratio trung bình là 3.96 và annuity-income ratio là 0.18. Kết quả dashboard khớp với Step 4: credit-income ratio không tăng tuyến tính với default; pattern theo bin có dạng phi tuyến, trong đó vùng trung-cao như 2x-4x nổi bật hơn việc chỉ nhìn nhóm cao nhất.
+
+Lớp 2 - Câu hỏi business được trả lời: Trang này trả lời câu hỏi Step 1 "Khả năng chi trả như income, loan amount và annuity có liên quan đến default không?". Câu trả lời là có, nhưng không thể kết luận đơn giản rằng "vay càng nhiều thì càng rủi ro"; cần đọc khoản vay trong tương quan với thu nhập và khoản trả góp.
+
+Lớp 3 - Câu hỏi chuyển sang Diagnostic: Diagnostic cần ước lượng tác động của credit-income group và annuity-income group khi đã kiểm soát payment behavior và credit history. Câu hỏi cụ thể là nhóm 2x-4x còn có odds/default risk cao hơn baseline không, hay rủi ro của nhóm này thực chất đến từ late payment, previous refusal hoặc credit utilization.
+
+9. Trang 4 — Lịch sử tín dụng
+
+Credit history analysis: bureau, previous applications, refusal, overdue và debt-credit burden.
+
+Điểm cần trình bày
+
+Bureau history share là 85.69%, trung bình 5.56 khoản bureau loan.
+
+Previous refused share 32.61% và average previous refusal rate 11.09% cho thấy lịch sử đơn bị từ chối là tín hiệu quan trọng.
+
+Previous refusal >50% có default rate 15.93%; bureau debt-credit >100% có default rate 18.61%.
+
+Bureau overdue >=2 khoản có default rate 36.80%, nhưng nhóm này cần xem thêm customer count trước khi dùng làm rule mạnh.
+
+Nhận xét business
+
+Lớp 1 - Finding chính: Trang lịch sử tín dụng cho thấy các tín hiệu lịch sử bên ngoài và đơn vay trước có sức phân biệt mạnh. Previous refusal >50% có default rate 15.93%, bureau debt-credit >100% có default rate 18.61%, và nhóm có từ 2 khoản overdue trở lên đạt 36.80%. Đây là các tín hiệu sát logic tín dụng hơn profile variables vì chúng phản ánh hành vi và nghĩa vụ nợ trong quá khứ.
+
+Lớp 2 - Câu hỏi business được trả lời: Trang này trả lời câu hỏi Step 1 "Lịch sử tín dụng bên ngoài và việc từng bị từ chối khoản vay trước đây có phản ánh rủi ro hiện tại không?". Câu trả lời là có, đặc biệt ở các biến previous refusal, overdue và debt burden.
+
+Lớp 3 - Câu hỏi chuyển sang Diagnostic: Diagnostic cần kiểm tra các nhóm previous refusal, bureau debt-credit và overdue còn mạnh trong full model không. Một câu hỏi quan trọng là credit history có cung cấp thêm thông tin ngoài affordability/payment behavior không, hay chỉ trùng lặp với các tín hiệu thanh toán đã có.
+
+10. Trang 5 — Hành vi thanh toán
+
+Payment behavior analysis: late payment, underpayment, payment ratio, credit card utilization và POS DPD.
+
+Điểm cần trình bày
+
+Installment history share 94.84% cho thấy dữ liệu trả góp có coverage tốt.
+
+Late payment customer share 50.40% nghĩa là 50.40% khách hàng từng có lịch sử trả chậm.
+
+Underpayment customer share 40.70% nghĩa là 40.70% khách hàng từng trả thiếu.
+
+Credit card utilization >100% có default rate 25.50%, đây là một tín hiệu dashboard rất nổi bật.
+
+Payment ratio <80% paid có default rate 13.09%, cao hơn các nhóm trả đủ hoặc gần đủ.
+
+Nhận xét business
+
+Lớp 1 - Finding chính: Trang hành vi thanh toán là một trong những trang có tín hiệu business mạnh nhất. Credit card utilization >100% có default rate 25.50%, cao hơn hơn 3 lần baseline 8.07%; late payment >30% đạt 13.35%, underpayment >30% đạt 12.34%, và payment ratio <80% đạt 13.09%. Các KPI late payment và underpayment đã được Step 3/Step 5 chuẩn hóa ở cấp khách hàng, nên 50.40% late payment share nghĩa là tỷ lệ khách hàng từng trả chậm, không phải tỷ lệ kỳ thanh toán bị trễ.
+
+Lớp 2 - Câu hỏi business được trả lời: Trang này trả lời câu hỏi Step 1 "Hành vi trả chậm hoặc trả thiếu trong quá khứ có liên quan đến default không?". Câu trả lời là có, và đây là nhóm tín hiệu có ý nghĩa vận hành rất rõ vì có thể dùng để ưu tiên hồ sơ cần review kỹ hơn.
+
+Lớp 3 - Câu hỏi chuyển sang Diagnostic: Diagnostic cần kiểm tra payment behavior có phải là nhóm tín hiệu mạnh nhất khi đặt cạnh profile, affordability và credit history hay không. Cụ thể, cần so sánh effect size/odds ratio của late payment, underpayment, payment ratio và credit utilization trong full model.
+
+11. Trang 6 — Phân khúc rủi ro
+
+Risk segmentation analysis: rule-based score, component scores và default rate theo nhóm tín hiệu.
+
+Điểm cần trình bày
+
+Average risk score 2.74 là số tín hiệu rủi ro trung bình mỗi khách hàng kích hoạt, không phải xác suất default.
+
+Default rate tăng từ Low 4.66% lên Very High 15.06%, cho thấy rule-based segmentation có khả năng phân tầng rủi ro.
+
+High+ risk share 29.62% là tỷ trọng khách hàng thuộc High hoặc Very High signal.
+
+Very High share 8.71% là nhóm nhỏ hơn nhưng default rate cao hơn, phù hợp để ưu tiên review.
+
+Component chart cho thấy payment behavior đóng góp lớn trong nhóm High/Very High.
+
+Nhận xét business
+
+Lớp 1 - Finding chính: Trang phân khúc rủi ro tổng hợp nhiều tín hiệu thành risk score rule-based. Default rate tăng theo tầng rất rõ: Low signal 4.66%, Medium 7.65%, High 10.46% và Very High 15.06%. Average risk score 2.74 nghĩa là trung bình mỗi khách hàng kích hoạt khoảng 2.74 tín hiệu rủi ro, không phải xác suất default.
+
+Lớp 2 - Câu hỏi business được trả lời: Trang này trả lời câu hỏi Step 1 "Có thể nhận diện nhóm khách hàng có rủi ro cao hơn để ưu tiên kiểm soát không?". Câu trả lời là có: nhóm High/Very High chiếm 29.62% danh mục và có default rate cao hơn đáng kể so với Low signal.
+
+Lớp 3 - Câu hỏi chuyển sang Diagnostic: Diagnostic cần kiểm tra risk segment có tốt hơn random prioritization không, và risk signal group còn có ý nghĩa khi đưa vào mô hình cùng các biến thành phần. Nếu risk segment vẫn có lift/odds ratio tốt, nó có thể được dùng như lớp ưu tiên review trong business rule; nếu không, cần quay lại điều chỉnh cách cộng điểm.
+
+12. Dashboard limitations — những gì dashboard chưa trả lời được
+
+Dashboard không cho biết biến nào quan trọng nhất khi kiểm soát đồng thời các biến khác.
+
+Dashboard không chứng minh quan hệ nhân quả.
+
+Dashboard không cho biết risk segment tốt hơn random bao nhiêu lần nếu dùng để ưu tiên review.
+
+Dashboard không đánh giá calibration, lift, PR-AUC hay performance của predictive model.
+
+Dashboard không nên được dùng làm hệ thống phê duyệt/từ chối tự động.
+
+13. Tổng hợp insight và câu hỏi chuyển sang Diagnostic
+
+Pattern trên dashboard
+
+Ý nghĩa business
+
+Cần kiểm chứng ở Diagnostic
+
+Very High signal default 15.06% vs Low 4.66%
+
+Risk score có khả năng phân tầng rủi ro
+
+Risk signal còn có ý nghĩa khi kiểm soát profile, affordability, history và payment không?
+
+CC utilization >100% default 25.50%
+
+Sử dụng thẻ vượt hạn mức là tín hiệu căng thẳng tài chính
+
+OR / effect size của utilization group là bao nhiêu?
+
+Previous refusal >50% default 15.93%
+
+Lịch sử bị từ chối nhiều lần có thể là warning signal
+
+Previous refusal còn mạnh trong full model không?
+
+Bureau debt-credit >100% default 18.61%
+
+Gánh nặng nợ ngoài cao hơn hạn mức là tín hiệu risk
+
+Debt burden có còn mạnh sau khi thêm payment behavior không?
+
+Late >30% default 13.35%
+
+Trả chậm trong quá khứ liên quan đến default hiện tại
+
+Late payment group có effect size đáng kể không?
+
+14. DAX Dictionary — measure và calculated column theo từng dashboard
+
+Phần này dùng để defend dashboard khi bị hỏi “con số này tính thế nào?”. Các công thức dưới đây được chuẩn hóa theo bảng FactCustomerRisk. Một số field như NAME_INCOME_TYPE, CODE_GENDER, NAME_CONTRACT_TYPE, NAME_EDUCATION_TYPE là base columns từ master table nên không cần DAX calculated column.
+
+Trang Tổng quan
+
+Field / Measure
+
+Tại sao dùng
+
+Customer Count
+
+Đếm khách hàng theo đúng grain SK_ID_CURR, tránh đếm lặp do dữ liệu lịch sử one-to-many.
+
+Default Customers
+
+Xác định số khách hàng TARGET=1 trong filter context hiện tại.
+
+Default Rate
+
+Metric trung tâm của toàn dashboard: tỷ lệ khách hàng gặp khó khăn thanh toán.
+
+Average Credit Amount
+
+Đọc quy mô khoản vay trung bình.
+
+Target Label
+
+Biến nhãn giúp donut chart dễ hiểu hơn TARGET 0/1.
+
+Risk Signal Group
+
+Nhóm rủi ro tổng hợp dùng ở trang overview và risk segmentation.
+
+Credit Income Group
+
+Nhóm hóa tỷ lệ tín dụng/thu nhập để business đọc áp lực vay dễ hơn.
+
+Late Payment Rate Group
+
+Nhóm hóa tỷ lệ trả chậm để đọc default rate theo mức độ nghiêm trọng.
+
+Underpayment Customer Share
+
+Tỷ lệ khách hàng từng trả thiếu, tính ở cấp khách hàng.
+
+Customer Count
+
+Customer Count =DISTINCTCOUNT ( 'FactCustomerRisk'[SK_ID_CURR] )
+
+Default Customers
+
+Default Customers =CALCULATE (    [Customer Count],    'FactCustomerRisk'[TARGET] = 1)
+
+Default Rate
+
+Default Rate =DIVIDE ( [Default Customers], [Customer Count] )
+
+Average Credit Amount
+
+Average Credit Amount =AVERAGE ( 'FactCustomerRisk'[AMT_CREDIT] )
+
+Target Label
+
+Target Label =IF (    'FactCustomerRisk'[TARGET] = 1,    "Default / Payment difficulty",    "Non-default")
+
+Risk Signal Group
+
+P6 Risk Signal Group =VAR score = 'FactCustomerRisk'[P6 Risk Signal Score]RETURNSWITCH (    TRUE (),    score <= 1, "1. Low signal",    score <= 3, "2. Medium signal",    score <= 5, "3. High signal",    "4. Very high signal")
+
+Credit Income Group
+
+Credit Income Group =VAR r = 'FactCustomerRisk'[APP_CREDIT_INCOME_RATIO]RETURNSWITCH (    TRUE (),    ISBLANK ( r ), "Unknown",    r <= 1, "<=1x",    r <= 2, "1x-2x",    r <= 4, "2x-4x",    r <= 6, "4x-6x",    ">6x")
+
+Late Payment Rate Group
+
+Late Payment Rate Group =VAR has_inst = 'FactCustomerRisk'[HAS_INSTALLMENT_HISTORY]VAR r = 'FactCustomerRisk'[INST_LATE_PAYMENT_RATE]RETURNSWITCH (    TRUE (),    has_inst = 0, "No installment history",    ISBLANK ( r ) || r = 0, "No late payment",    r <= 0.10, "Late <=10%",    r <= 0.30, "Late 10%-30%",    "Late >30%")
+
+Underpayment Customer Share
+
+Underpayment Customer Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[INST_UNDERPAYMENT_RATE] > 0    ),    [Customer Count])
+
+Trang Hồ sơ khách hàng
+
+Field / Measure
+
+Tại sao dùng
+
+Customer Count
+
+Đếm khách hàng theo đúng grain SK_ID_CURR, tránh đếm lặp do dữ liệu lịch sử one-to-many.
+
+Default Customers
+
+Xác định số khách hàng TARGET=1 trong filter context hiện tại.
+
+Default Rate
+
+Metric trung tâm của toàn dashboard: tỷ lệ khách hàng gặp khó khăn thanh toán.
+
+Average Age
+
+Dùng làm field/measure trong visual.
+
+Average Family Members
+
+Dùng làm field/measure trong visual.
+
+Age Group
+
+Nhóm tuổi để đọc default rate theo vòng đời khách hàng.
+
+Customer Count
+
+Customer Count =DISTINCTCOUNT ( 'FactCustomerRisk'[SK_ID_CURR] )
+
+Default Customers
+
+Default Customers =CALCULATE (    [Customer Count],    'FactCustomerRisk'[TARGET] = 1)
+
+Default Rate
+
+Default Rate =DIVIDE ( [Default Customers], [Customer Count] )
+
+Average Age
+
+Average Age =AVERAGE ( 'FactCustomerRisk'[APP_AGE_YEARS] )
+
+Average Family Members
+
+Average Family Members =AVERAGE ( 'FactCustomerRisk'[CNT_FAM_MEMBERS] )
+
+Age Group
+
+Age Group =VAR age = 'FactCustomerRisk'[APP_AGE_YEARS]RETURNSWITCH (    TRUE (),    ISBLANK ( age ), "Unknown",    age <= 30, "20-30",    age <= 40, "31-40",    age <= 50, "41-50",    age <= 60, "51-60",    "61+")
+
+Trang Khả năng chi trả
+
+Field / Measure
+
+Tại sao dùng
+
+Average Income
+
+Đọc năng lực thu nhập trung bình của nhóm đang lọc.
+
+Average Credit Amount
+
+Đọc quy mô khoản vay trung bình.
+
+Average Annuity
+
+Đọc áp lực trả góp định kỳ trung bình.
+
+KPI Avg Credit-Income Ratio
+
+KPI tổng quát cho burden khoản vay trên thu nhập.
+
+KPI Avg Annuity-Income Ratio
+
+KPI tổng quát cho burden trả góp trên thu nhập.
+
+Credit Income Group Ordered
+
+Thêm tiền tố thứ tự để Power BI sort đúng theo mức burden.
+
+Annuity Income Group
+
+Nhóm hóa tỷ lệ trả góp/thu nhập để đọc áp lực trả nợ định kỳ.
+
+Average Income
+
+Average Income =AVERAGE ( 'FactCustomerRisk'[AMT_INCOME_TOTAL] )
+
+Average Credit Amount
+
+Average Credit Amount =AVERAGE ( 'FactCustomerRisk'[AMT_CREDIT] )
+
+Average Annuity
+
+Average Annuity =AVERAGE ( 'FactCustomerRisk'[AMT_ANNUITY] )
+
+KPI Avg Credit-Income Ratio
+
+KPI Avg Credit-Income Ratio =AVERAGE ( 'FactCustomerRisk'[APP_CREDIT_INCOME_RATIO] )
+
+KPI Avg Annuity-Income Ratio
+
+KPI Avg Annuity-Income Ratio =AVERAGE ( 'FactCustomerRisk'[APP_ANNUITY_INCOME_RATIO] )
+
+Credit Income Group Ordered
+
+Credit Income Group Ordered =VAR r = 'FactCustomerRisk'[APP_CREDIT_INCOME_RATIO]RETURNSWITCH (    TRUE (),    ISBLANK ( r ), "0. Unknown",    r <= 1, "1. <=1x",    r <= 2, "2. 1x-2x",    r <= 4, "3. 2x-4x",    r <= 6, "4. 4x-6x",    "5. >6x")
+
+Annuity Income Group
+
+Annuity Income Group =VAR r = 'FactCustomerRisk'[APP_ANNUITY_INCOME_RATIO]RETURNSWITCH (    TRUE (),    ISBLANK ( r ), "Unknown",    r <= 0.10, "<=10%",    r <= 0.20, "10-20%",    r <= 0.30, "20-30%",    r <= 0.40, "30-40%",    r <= 0.60, "40-60%",    "60%+")
+
+Trang Lịch sử tín dụng
+
+Field / Measure
+
+Tại sao dùng
+
+Bureau History Share
+
+Cho biết bao nhiêu khách hàng có lịch sử tín dụng ngoài Home Credit.
+
+Avg Bureau Loan Count
+
+Đọc mức độ dày của lịch sử vay bên ngoài.
+
+Bureau Overdue Customer Share
+
+Tỷ lệ khách hàng từng có khoản bureau overdue.
+
+Previous Refused Customer Share
+
+Tỷ lệ khách hàng từng bị từ chối ở các đơn trước.
+
+Avg Previous Refusal Rate
+
+Mức refusal trung bình trong lịch sử Home Credit.
+
+Previous Refusal Rate Group
+
+Nhóm hóa refusal để đọc gradient default rate.
+
+Bureau Debt Credit Group
+
+Nhóm hóa gánh nặng nợ/hạn mức bureau.
+
+Bureau Overdue Loan Group
+
+Nhóm số khoản overdue để phát hiện tín hiệu tín dụng xấu.
+
+Bureau Active Loan Group
+
+Đọc số khoản vay active bên ngoài.
+
+Bureau History Share
+
+Bureau History Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[HAS_BUREAU_HISTORY] = 1    ),    [Customer Count])
+
+Avg Bureau Loan Count
+
+Avg Bureau Loan Count =AVERAGE ( 'FactCustomerRisk'[BUREAU_LOAN_COUNT] )
+
+Bureau Overdue Customer Share
+
+Bureau Overdue Customer Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[BUREAU_OVERDUE_LOAN_COUNT] > 0    ),    [Customer Count])
+
+Previous Refused Customer Share
+
+Previous Refused Customer Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[PREV_REFUSED_COUNT] > 0    ),    [Customer Count])
+
+Avg Previous Refusal Rate
+
+Avg Previous Refusal Rate =AVERAGE ( 'FactCustomerRisk'[PREV_REFUSAL_RATE] )
+
+Previous Refusal Rate Group
+
+Previous Refusal Rate Group =VAR has_prev = 'FactCustomerRisk'[HAS_PREVIOUS_APPLICATION]VAR r = 'FactCustomerRisk'[PREV_REFUSAL_RATE]RETURNSWITCH (    TRUE (),    has_prev = 0, "No previous application",    ISBLANK ( r ), "Unknown",    r = 0, "0% refusal",    r <= 0.25, "<=25% refusal",    r <= 0.50, "25%-50% refusal",    ">50% refusal")
+
+Bureau Debt Credit Group
+
+Bureau Debt Credit Group =VAR has_bureau = 'FactCustomerRisk'[HAS_BUREAU_HISTORY]VAR r = 'FactCustomerRisk'[BUREAU_DEBT_TO_CREDIT_SUM_RATIO]RETURNSWITCH (    TRUE (),    has_bureau = 0, "No bureau history",    ISBLANK ( r ), "Unknown",    r <= 0, "No bureau debt",    r <= 0.25, "<=25%",    r <= 0.50, "25%-50%",    r <= 1.00, "50%-100%",    ">100%")
+
+Bureau Overdue Loan Group
+
+Bureau Overdue Loan Group =VAR has_bureau = 'FactCustomerRisk'[HAS_BUREAU_HISTORY]VAR n = 'FactCustomerRisk'[BUREAU_OVERDUE_LOAN_COUNT]RETURNSWITCH (    TRUE (),    has_bureau = 0, "No bureau history",    n = 0, "No overdue bureau",    n = 1, "1 overdue loan",    ">=2 overdue loans")
+
+Bureau Active Loan Group
+
+Bureau Active Loan Group =VAR has_bureau = 'FactCustomerRisk'[HAS_BUREAU_HISTORY]VAR n = 'FactCustomerRisk'[BUREAU_ACTIVE_COUNT]RETURNSWITCH (    TRUE (),    has_bureau = 0, "No bureau history",    n = 0, "0 active",    n = 1, "1 active",    n <= 3, "2-3 active",    ">3 active")
+
+Trang Hành vi thanh toán
+
+Field / Measure
+
+Tại sao dùng
+
+Installment History Share
+
+Coverage của lịch sử trả góp.
+
+Late Payment Customer Share
+
+Tỷ lệ khách hàng từng trả chậm, tính ở cấp khách hàng.
+
+Underpayment Customer Share
+
+Tỷ lệ khách hàng từng trả thiếu, tính ở cấp khách hàng.
+
+KPI Credit Card History %
+
+Coverage của lịch sử thẻ tín dụng.
+
+POS DPD Customer Share
+
+Tỷ lệ khách hàng có POS DPD.
+
+Late Payment Rate Group
+
+Nhóm hóa tỷ lệ trả chậm để đọc default rate theo mức độ nghiêm trọng.
+
+Underpayment Rate Group
+
+Nhóm hóa tỷ lệ trả thiếu để đọc default rate theo mức độ nghiêm trọng.
+
+Underpayment Rate Short
+
+Nhãn ngắn để chart không bị chật chữ.
+
+Payment Ratio Group
+
+Đọc mức trả thực tế so với khoản phải trả.
+
+Credit Card Utilization Group
+
+Nhóm hóa mức sử dụng hạn mức thẻ.
+
+Installment History Share
+
+Installment History Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[HAS_INSTALLMENT_HISTORY] = 1    ),    [Customer Count])
+
+Late Payment Customer Share
+
+Late Payment Customer Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[INST_LATE_PAYMENT_RATE] > 0    ),    [Customer Count])
+
+Underpayment Customer Share
+
+Underpayment Customer Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[INST_UNDERPAYMENT_RATE] > 0    ),    [Customer Count])
+
+KPI Credit Card History %
+
+KPI Credit Card History % =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[HAS_CREDIT_CARD_HISTORY] = 1    ),    [Customer Count])
+
+POS DPD Customer Share
+
+POS DPD Customer Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[POS_DPD_MONTH_RATE] > 0    ),    [Customer Count])
+
+Late Payment Rate Group
+
+Late Payment Rate Group =VAR has_inst = 'FactCustomerRisk'[HAS_INSTALLMENT_HISTORY]VAR r = 'FactCustomerRisk'[INST_LATE_PAYMENT_RATE]RETURNSWITCH (    TRUE (),    has_inst = 0, "No installment history",    ISBLANK ( r ) || r = 0, "No late payment",    r <= 0.10, "Late <=10%",    r <= 0.30, "Late 10%-30%",    "Late >30%")
+
+Underpayment Rate Group
+
+Underpayment Rate Group =VAR has_inst = 'FactCustomerRisk'[HAS_INSTALLMENT_HISTORY]VAR r = 'FactCustomerRisk'[INST_UNDERPAYMENT_RATE]RETURNSWITCH (    TRUE (),    has_inst = 0, "No installment history",    ISBLANK ( r ) || r = 0, "No underpayment",    r <= 0.10, "Underpay <=10%",    r <= 0.30, "Underpay 10%-30%",    "Underpay >30%")
+
+Underpayment Rate Short
+
+Underpayment Rate Short =VAR has_inst = 'FactCustomerRisk'[HAS_INSTALLMENT_HISTORY]VAR r = 'FactCustomerRisk'[INST_UNDERPAYMENT_RATE]RETURNSWITCH (    TRUE (),    has_inst = 0, "No history",    ISBLANK ( r ) || r = 0, "No underpay",    r <= 0.10, "<=10%",    r <= 0.30, "10%-30%",    ">30%")
+
+Payment Ratio Group
+
+Payment Ratio Group =VAR has_inst = 'FactCustomerRisk'[HAS_INSTALLMENT_HISTORY]VAR r = 'FactCustomerRisk'[INST_PAYMENT_RATIO_MEAN]RETURNSWITCH (    TRUE (),    has_inst = 0, "No installment history",    ISBLANK ( r ), "Unknown",    r < 0.80, "<80% paid",    r < 1.00, "80%-100% paid",    r <= 1.05, "Full/near full paid",    ">105% paid")
+
+Credit Card Utilization Group
+
+Credit Card Utilization Group =VAR has_cc = 'FactCustomerRisk'[HAS_CREDIT_CARD_HISTORY]VAR r = 'FactCustomerRisk'[CC_UTILIZATION_MEAN]RETURNSWITCH (    TRUE (),    has_cc = 0, "No credit card history",    ISBLANK ( r ), "Unknown",    r <= 0, "Zero/no utilization",    r <= 0.30, "<=30%",    r <= 0.70, "30%-70%",    r <= 1.00, "70%-100%",    ">100%")
+
+Trang Phân khúc rủi ro
+
+Field / Measure
+
+Tại sao dùng
+
+P6 Affordability Signal Score
+
+Điểm tín hiệu khả năng chi trả.
+
+P6 Credit History Signal Score
+
+Điểm tín hiệu lịch sử tín dụng.
+
+P6 Payment Behavior Signal Score
+
+Điểm tín hiệu hành vi thanh toán.
+
+P6 Risk Signal Score
+
+Tổng điểm rule-based, không phải xác suất default.
+
+P6 Risk Signal Group
+
+Chia tổng điểm thành Low/Medium/High/Very High để ưu tiên review.
+
+P6 KPI Avg Risk Score FIX
+
+Điểm rủi ro trung bình toàn danh mục trong filter context.
+
+P6 High Plus Risk Share
+
+Tỷ trọng khách hàng High hoặc Very High.
+
+P6 Very High Risk Share
+
+Tỷ trọng khách hàng Very High.
+
+P6 Very High Default Rate
+
+Default rate riêng nhóm Very High.
+
+P6 High Plus Default Rate
+
+Default rate nhóm High+.
+
+P6 Avg Component Scores
+
+Giải thích risk score đến từ nhóm tín hiệu nào.
+
+P6 Affordability Signal Score
+
+P6 Affordability Signal Score =VAR credit_income = 'FactCustomerRisk'[APP_CREDIT_INCOME_RATIO]VAR annuity_income = 'FactCustomerRisk'[APP_ANNUITY_INCOME_RATIO]RETURN    IF ( NOT ISBLANK ( credit_income ) && credit_income > 2 && credit_income <= 6, 1, 0 )    + IF ( NOT ISBLANK ( annuity_income ) && annuity_income > 0.20, 1, 0 )
+
+P6 Credit History Signal Score
+
+P6 Credit History Signal Score =VAR has_bureau = 'FactCustomerRisk'[HAS_BUREAU_HISTORY]VAR active = COALESCE ( 'FactCustomerRisk'[BUREAU_ACTIVE_COUNT], 0 )VAR overdue = COALESCE ( 'FactCustomerRisk'[BUREAU_OVERDUE_LOAN_COUNT], 0 )VAR debt_credit = 'FactCustomerRisk'[BUREAU_DEBT_TO_CREDIT_SUM_RATIO]VAR refusal = COALESCE ( 'FactCustomerRisk'[PREV_REFUSAL_RATE], 0 )RETURN    IF ( has_bureau = 0, 1, 0 )    + IF ( active > 3, 1, 0 )    + IF ( overdue > 0, 1, 0 )    + IF ( NOT ISBLANK ( debt_credit ) && debt_credit > 0.50, 1, 0 )    + IF ( refusal > 0.25, 1, 0 )
+
+P6 Payment Behavior Signal Score
+
+P6 Payment Behavior Signal Score =VAR late = COALESCE ( 'FactCustomerRisk'[INST_LATE_PAYMENT_RATE], 0 )VAR underpay = COALESCE ( 'FactCustomerRisk'[INST_UNDERPAYMENT_RATE], 0 )VAR pay_ratio = 'FactCustomerRisk'[INST_PAYMENT_RATIO_MEAN]VAR cc_util = 'FactCustomerRisk'[CC_UTILIZATION_MEAN]VAR pos_dpd = COALESCE ( 'FactCustomerRisk'[POS_DPD_MONTH_COUNT], 0 )RETURN    IF ( late > 0.10, 1, 0 )    + IF ( underpay > 0.10, 1, 0 )    + IF ( NOT ISBLANK ( pay_ratio ) && pay_ratio < 1.00, 1, 0 )    + IF ( NOT ISBLANK ( cc_util ) && cc_util > 0.70, 1, 0 )    + IF ( pos_dpd > 0, 1, 0 )
+
+P6 Risk Signal Score
+
+P6 Risk Signal Score =    'FactCustomerRisk'[P6 Affordability Signal Score]    + 'FactCustomerRisk'[P6 Credit History Signal Score]    + 'FactCustomerRisk'[P6 Payment Behavior Signal Score]
+
+P6 Risk Signal Group
+
+P6 Risk Signal Group =VAR score = 'FactCustomerRisk'[P6 Risk Signal Score]RETURNSWITCH (    TRUE (),    score <= 1, "1. Low signal",    score <= 3, "2. Medium signal",    score <= 5, "3. High signal",    "4. Very high signal")
+
+P6 KPI Avg Risk Score FIX
+
+P6 KPI Avg Risk Score FIX =AVERAGE ( 'FactCustomerRisk'[P6 Risk Signal Score] )
+
+P6 High Plus Risk Share
+
+P6 High Plus Risk Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[P6 Risk Signal Group]            IN { "3. High signal", "4. Very high signal" }    ),    [Customer Count])
+
+P6 Very High Risk Share
+
+P6 Very High Risk Share =DIVIDE (    CALCULATE (        [Customer Count],        'FactCustomerRisk'[P6 Risk Signal Group] = "4. Very high signal"    ),    [Customer Count])
+
+P6 Very High Default Rate
+
+P6 Very High Default Rate =CALCULATE (    [Default Rate],    'FactCustomerRisk'[P6 Risk Signal Group] = "4. Very high signal")
+
+P6 High Plus Default Rate
+
+P6 High Plus Default Rate =CALCULATE (    [Default Rate],    'FactCustomerRisk'[P6 Risk Signal Group]        IN { "3. High signal", "4. Very high signal" })
+
+P6 Avg Component Scores
+
+P6 Avg Affordability Score =AVERAGE ( 'FactCustomerRisk'[P6 Affordability Signal Score] )P6 Avg Credit History Score =AVERAGE ( 'FactCustomerRisk'[P6 Credit History Signal Score] )P6 Avg Payment Behavior Score =AVERAGE ( 'FactCustomerRisk'[P6 Payment Behavior Signal Score] )
+
+Phụ lục đồng bộ flow Step 1-6
+
+Phụ lục này được thêm sau khi rà soát chéo toàn bộ tài liệu. Mục tiêu là khóa lại numbering mới để không còn mâu thuẫn: Step 6 là Dashboard, Step 7 là Diagnostic Analytics, Step 8 là Machine Learning.
+
+Step
+
+Tên bước
+
+Vai trò
+
+Step 1
+
+Business Understanding
+
+Làm rõ business problem, TARGET, stakeholder, success metric và scope.
+
+Step 2
+
+Data Understanding
+
+Hiểu ERD, grain, relationship, data type, coverage và quick quality scan.
+
+Step 3
+
+Data Cleaning
+
+Biến vấn đề dữ liệu thành cleaning rules: missing, special values, type, outlier, train/test consistency.
+
+Step 4
+
+Descriptive Analytics
+
+Chạy thống kê mô tả trên dữ liệu đã clean, correlation/point-biserial và default rate by bin.
+
+Step 5
+
+Aggregate + Feature Engineering
+
+Aggregate bảng lịch sử one-to-many về SK_ID_CURR và tạo MASTER TABLE.
+
+Step 6
+
+Power BI Dashboard
+
+Dùng MASTER TABLE để phát hiện pattern business và tạo câu hỏi kiểm chứng.
+
+Step 7
+
+Diagnostic Analytics
+
+Kiểm chứng pattern dashboard bằng thống kê và binary regression/diagnostic model.
+
+Step 8
+
+Machine Learning
+
+Tạo risk score/predictive support, benchmark model, calibration và three-way decision.
+
+Step 9
+
+Business Conclusion
+
+Chuyển kết quả thành khuyến nghị business và guardrail triển khai.
+
+Coverage đã kiểm chứng lại theo train/test/full
+
+Các tỷ lệ coverage phải luôn ghi rõ base. Dashboard và Diagnostic dùng train-base vì chỉ train có TARGET. Master table có thể báo full-base để kiểm tra engineering, nhưng không được trộn lẫn hai base khi thuyết trình.
+
+Source
+
+Train coverage
+
+Test coverage
+
+Full coverage
+
+Ghi chú diễn giải
+
+bureau_history
+
+85.69%
+
+86.82%
+
+85.84%
+
+Ổn định giữa train/test; dùng được như tín hiệu lịch sử tín dụng.
+
+bureau_balance_history
+
+29.99%
+
+86.80%
+
+37.77%
+
+Không phải lỗi flag; raw data test có bureau_balance coverage rất cao. Khi nói dashboard/diagnostic phải dùng train-base 29.99%.
+
+previous_application
+
+94.65%
+
+98.06%
+
+95.12%
+
+Coverage cao; phù hợp để tạo approval/refusal history.
+
+installment_history
+
+94.84%
+
+98.36%
+
+95.32%
+
+Coverage cao; payment behavior là nhóm tín hiệu rất quan trọng.
+
+pos_cash_history
+
+94.12%
+
+98.08%
+
+94.67%
+
+Coverage cao; dùng cho POS DPD behavior.
+
+credit_card_history
+
+28.26%
+
+34.16%
+
+29.07%
+
+Coverage thấp; feature thẻ phải đọc cùng HAS_CREDIT_CARD_HISTORY flag.
+
+Senior note: coverage asymmetry là train/test covariate shift
+
+Điểm quan trọng nhất sau khi verify coverage là: đây không phải lỗi flag, nhưng cũng không phải chuyện nhỏ. Sự khác biệt train/test ở bureau_balance là một dạng train/test covariate shift. Train chỉ có 29.99% khách hàng có bureau_balance history, trong khi test có 86.80%. Điều đó làm cho HAS_BUREAU_BALANCE_HISTORY và các BB_* features có khả năng trở thành biến phân biệt train/test. Nếu không kiểm soát, Step 8 ML có thể học pattern phù hợp với train nhưng không generalize tốt sang test.
+
+Dấu hiệu shift
+
+Train
+
+Test
+
+Ý nghĩa senior DA
+
+HAS_BUREAU_BALANCE_HISTORY positive rate
+
+29.99%
+
+86.80%
+
+Flag này gần như phân biệt train/test, không chỉ là một feature lịch sử bình thường.
+
+BB_* missing rate hàm ý
+
+~70.01% thiếu
+
+~13.20% thiếu
+
+Các feature bureau_balance có mức availability khác rất mạnh giữa train và test.
+
+previous_application coverage
+
+94.65%
+
+98.06%
+
+Test có nhiều lịch sử hơn train; shift không chỉ nằm ở bureau_balance.
+
+installment_history coverage
+
+94.84%
+
+98.36%
+
+Payment history cũng cao hơn ở test, cần kiểm tra khi dùng behavior features.
+
+pos_cash_history coverage
+
+94.12%
+
+98.08%
+
+POS/CASH history có cùng hướng shift train < test.
+
+credit_card_history coverage
+
+28.26%
+
+34.16%
+
+Credit card coverage test cao hơn train, dù mức shift nhẹ hơn bureau_balance.
+
+Sanity-check phân phối Risk Score
+
+Risk Score là điểm rule-based để ưu tiên review, không phải xác suất default. Hai rule có thể kích hoạt khá rộng là thin-file/no bureau và payment ratio < 1.00, nên cần kiểm tra phân phối score. Dashboard cho thấy score không đẩy toàn bộ khách lên High/Very High: High+ chiếm 29.62%, Very High chiếm 8.71%. Điều này đủ hợp lý cho lớp ưu tiên review, nhưng vẫn cần Step 7 Diagnostic và Step 8 ML kiểm chứng thêm.
+
+Risk group
+
+Customers
+
+Default customers
+
+Default rate
+
+Ý nghĩa
+
+Low signal
+
+83,087
+
+3,870
+
+4.66%
+
+Nhóm thấp hơn baseline 8.07%, không phải nhóm không có rủi ro.
+
+Medium signal
+
+133,326
+
+10,193
+
+7.65%
+
+Gần baseline, cần đọc thêm theo affordability/payment/history.
+
+High signal
+
+64,311
+
+6,727
+
+10.46%
+
+Rủi ro cao hơn baseline, phù hợp để ưu tiên review.
+
+Very high signal
+
+26,787
+
+4,035
+
+15.06%
+
+Nhóm nhỏ hơn nhưng rủi ro cao; phù hợp strict review/manual review.
+
+Dashboard implication của covariate shift
+
+Dashboard dùng train có TARGET nên các số như bureau_balance history 29.99% và credit card history 28.26% là đúng cho phân tích default rate. Nhưng khi chuyển sang Step 8, test set có history availability cao hơn đáng kể. Vì vậy dashboard pattern không được hiểu là đại diện tuyệt đối cho test distribution; nó là pattern trên train population, cần Step 7/8 kiểm chứng độ bền.
+
+Code triển khai của Chương 6
+
+Các đoạn code dưới đây là snippet cốt lõi theo từng mục nhỏ trong chương, không phải dump toàn bộ script. Mục tiêu là cho người đọc thấy đoạn code nào tạo ra loại kết quả nào.
+
+6.1. DAX tính Customer Count và Default Rate
+
+Mục đích: Mục đích: các KPI chính trong Power BI đều tính ở grain SK_ID_CURR, không tính trên dòng lịch sử.
+
+Customer Count =
+
+DISTINCTCOUNT(FactCustomerRisk[SK_ID_CURR])
+
+Default Customers =
+
+CALCULATE(
+
+    DISTINCTCOUNT(FactCustomerRisk[SK_ID_CURR]),
+
+    FactCustomerRisk[TARGET] = 1
+
+)
+
+Default Rate =
+
+DIVIDE([Default Customers], [Customer Count])
+
+6.2. DAX tính tỷ lệ khách hàng trả chậm/trả thiếu
+
+Mục đích: Mục đích: Late Payment Share là tỷ lệ khách hàng có tín hiệu trả chậm, không phải tỷ lệ số kỳ thanh toán.
+
+Late Payment Customers =
+
+CALCULATE(
+
+    DISTINCTCOUNT(FactCustomerRisk[SK_ID_CURR]),
+
+    FactCustomerRisk[INST_LATE_PAYMENT_RATE] > 0
+
+)
+
+Late Payment Share =
+
+DIVIDE([Late Payment Customers], [Customer Count])
+
+Underpayment Customers =
+
+CALCULATE(
+
+    DISTINCTCOUNT(FactCustomerRisk[SK_ID_CURR]),
+
+    FactCustomerRisk[INST_UNDERPAYMENT_RATE] > 0
+
+)
+
+Underpayment Share =
+
+DIVIDE([Underpayment Customers], [Customer Count])
+
+6.3. DAX rule-based risk segment
+
+Mục đích: Mục đích: tạo điểm rủi ro dễ giải thích cho dashboard; đây không phải xác suất default.
+
+Risk Signal Score =
+
+FactCustomerRisk[Affordability Signal Score]
+
++ FactCustomerRisk[Credit History Signal Score]
+
++ FactCustomerRisk[Payment Behavior Signal Score]
+
+Risk Signal Group =
+
+SWITCH(
+
+    TRUE(),
+
+    FactCustomerRisk[Risk Signal Score] <= 1, "1. Low signal",
+
+    FactCustomerRisk[Risk Signal Score] <= 3, "2. Medium signal",
+
+    FactCustomerRisk[Risk Signal Score] <= 5, "3. High signal",
+
+    "4. Very high signal"
+
+)
+
+Chương 7 — Diagnostic Analytics
+
+Vai trò trong pipeline: Kiểm chứng pattern bằng thống kê và logistic regression có thể diễn giải.
+
+Liên kết với chương sau: Diagnostic giải thích risk drivers; Machine Learning dùng cùng master table để xếp hạng rủi ro ở mức vận hành.
+
+Step 7 — Diagnostic Analytics
+
+Mục đích: kiểm chứng các pattern từ Step 6 Dashboard bằng thống kê và binary logistic regression. Step này không nhằm tối ưu AUC như Machine Learning, mà nhằm trả lời: tín hiệu nào còn đáng tin khi xét đồng thời nhiều biến, mức ảnh hưởng khoảng bao nhiêu, và có đủ cơ sở để đưa vào khuyến nghị business hay không.
+
+Code assets
+
+Wide diagnostic comparison code: step7_diagnostic_defensible_logit.py
+
+Core odds-ratio fix code: step7_diagnostic_core_or_fix.py
+
+Full 271-column stress test code: step7_full_271_diagnostic_attempt.py
+
+Input: final_customer_analysis_train.csv.gz
+
+Output: step7_outputs/defensible_logit/tables/
+
+What was actually run
+
+Created dashboard-aligned D7 features.
+
+Ran VIF/multicollinearity check.
+
+Ran bivariate association tests.
+
+Ran hierarchical binary logistic regression.
+
+Ran bureau-balance sensitivity separately due covariate shift.
+
+Ran core interpretable logit for valid odds ratios, CI and p-values.
+
+Hierarchical model comparison
+
+model
+
+n_effective
+
+n_parameters
+
+pseudo_r2
+
+lr_p
+
+roc_auc
+
+pr_auc
+
+lift_at_10pct
+
+top_10pct_default_rate
+
+M0_null
+
+307,511
+
+1.0000
+
+0.0000
+
+0.5000
+
+0.0807
+
+0.9926
+
+0.0801
+
+M1_profile
+
+307,511
+
+23.0000
+
+0.0244
+
+0.0000
+
+0.6226
+
+0.1202
+
+1.8034
+
+0.1456
+
+M2_profile_affordability
+
+307,511
+
+34.0000
+
+0.0279
+
+0.0000
+
+0.6300
+
+0.1265
+
+1.9219
+
+0.1551
+
+M3_plus_credit_history
+
+307,511
+
+50.0000
+
+0.0496
+
+0.0000
+
+0.6690
+
+0.1567
+
+2.3702
+
+0.1913
+
+M4_plus_payment_behavior
+
+307,511
+
+72.0000
+
+0.0600
+
+0.0000
+
+0.6851
+
+0.1689
+
+2.5289
+
+0.2042
+
+M5_full_plus_high_burden_late_interaction
+
+307,511
+
+73.0000
+
+0.0600
+
+0.4638
+
+0.6851
+
+0.1689
+
+2.5309
+
+0.2043
+
+Core model metrics
+
+model
+
+n_effective
+
+n_parameters
+
+converged
+
+roc_auc
+
+pr_auc
+
+log_loss
+
+brier_score
+
+lift_at_10pct
+
+top_10pct_default_rate
+
+p_value_missing_count
+
+ci_missing_cell_count
+
+D7_core_interpretable_logit_with_valid_ci_pvalue
+
+307,511
+
+52.0000
+
+1.0000
+
+0.6772
+
+0.1640
+
+0.2651
+
+0.0716
+
+2.4657
+
+0.1991
+
+0.0000
+
+0.0000
+
+Top odds-ratio drivers
+
+term
+
+odds_ratio
+
+ci95_low_or
+
+ci95_high_or
+
+p_value
+
+significance
+
+D7_EDUCATION_GROUP_Secondary
+
+1.8341
+
+1.7691
+
+1.9014
+
+0.0000
+
+p<0.001
+
+D7_AGE_GROUP_<=30
+
+2.4664
+
+2.3269
+
+2.6143
+
+0.0000
+
+p<0.001
+
+D7_CC_UTILIZATION_GROUP_70-100%
+
+2.2250
+
+2.0917
+
+2.3667
+
+0.0000
+
+p<0.001
+
+D7_AGE_GROUP_31-40
+
+2.0236
+
+1.9159
+
+2.1373
+
+0.0000
+
+p<0.001
+
+D7_BUREAU_ACTIVE_GROUP_No bureau history
+
+1.7325
+
+1.6466
+
+1.8229
+
+0.0000
+
+p<0.001
+
+D7_BUREAU_DEBT_CREDIT_GROUP_50-100%
+
+1.6804
+
+1.5894
+
+1.7766
+
+0.0000
+
+p<0.001
+
+D7_CC_UTILIZATION_GROUP_>100%
+
+3.5002
+
+3.0058
+
+4.0758
+
+0.0000
+
+p<0.001
+
+D7_AGE_GROUP_41-50
+
+1.5746
+
+1.4886
+
+1.6655
+
+0.0000
+
+p<0.001
+
+D7_EDUCATION_GROUP_Lower secondary
+
+2.3890
+
+2.1416
+
+2.6651
+
+0.0000
+
+p<0.001
+
+D7_CC_UTILIZATION_GROUP_30-70%
+
+1.5715
+
+1.4808
+
+1.6678
+
+0.0000
+
+p<0.001
+
+D7_BUREAU_DEBT_CREDIT_GROUP_>100%
+
+2.8603
+
+2.4900
+
+3.2856
+
+0.0000
+
+p<0.001
+
+D7_CONTRACT_TYPE_Cash loans
+
+1.4074
+
+1.3307
+
+1.4886
+
+0.0000
+
+p<0.001
+
+D7_CC_UTILIZATION_GROUP_No credit card history
+
+1.2934
+
+1.2377
+
+1.3515
+
+0.0000
+
+p<0.001
+
+D7_BUREAU_ACTIVE_GROUP_>3 active
+
+1.4975
+
+1.3935
+
+1.6091
+
+0.0000
+
+p<0.001
+
+D7_LATE_PAYMENT_GROUP_Late >30%
+
+1.5402
+
+1.4242
+
+1.6657
+
+0.0000
+
+p<0.001
+
+D7_BUREAU_OVERDUE_GROUP_>=2 overdue loans
+
+4.4578
+
+3.3647
+
+5.9061
+
+0.0000
+
+p<0.001
+
+D7_BUREAU_OVERDUE_GROUP_1 overdue loan
+
+1.6587
+
+1.4996
+
+1.8347
+
+0.0000
+
+p<0.001
+
+D7_CREDIT_INCOME_GROUP_2x-4x
+
+1.4198
+
+1.3129
+
+1.5354
+
+0.0000
+
+p<0.001
+
+D7_PREV_REFUSAL_GROUP_>50% refusal
+
+2.0566
+
+1.7411
+
+2.4292
+
+0.0000
+
+p<0.001
+
+D7_LATE_PAYMENT_GROUP_Late 10-30%
+
+1.2338
+
+1.1678
+
+1.3036
+
+0.0000
+
+p<0.001
+
+Risk segment standalone
+
+D7_RISK_SIGNAL_GROUP_REBUILT
+
+customers
+
+default_customers
+
+default_rate
+
+1. Low signal
+
+90,544
+
+4,247
+
+0.0469
+
+2. Medium signal
+
+127,044
+
+9,936
+
+0.0782
+
+3. High signal
+
+63,147
+
+6,611
+
+0.1047
+
+4. Very high signal
+
+26,776
+
+4,031
+
+0.1505
+
+BB sensitivity
+
+model
+
+n_effective
+
+n_parameters
+
+roc_auc
+
+pr_auc
+
+lift_at_10pct
+
+top_10pct_default_rate
+
+lr_p_value_vs_previous
+
+M4_main_no_BB_features
+
+307,511
+
+72.0000
+
+0.6851
+
+0.1689
+
+2.5289
+
+0.2042
+
+M4_sensitivity_with_BB_features
+
+307,511
+
+78.0000
+
+0.6868
+
+0.1702
+
+2.5374
+
+0.2048
+
+0.0000
+
+11. Full 271 Columns Diagnostic Attempt
+
+Code: step7_full_271_diagnostic_attempt.py
+
+Full 271-column train table was loaded successfully. After excluding SK_ID_CURR and TARGET, the model used 269 features: 253 numeric and 16 categorical.
+
+Validation ROC-AUC: 0.7761; PR-AUC: 0.2662; Lift@10: 3.63x; top 10% default rate: 29.32%.
+
+Important caveat: the full 271 regularized logistic run completed but emitted a convergence warning. Therefore it is used as a robustness/full-feature stress test, not as the final odds-ratio/p-value model.
+
+12. EXT_SOURCE Robustness Fix
+
+Core diagnostic model excludes EXT_SOURCE because it is a strong but black-box external score. It is less actionable for business recommendations than interpretable drivers such as payment behavior, bureau overdue, refusal history and affordability burden.
+
+After adding binned EXT_SOURCE_1/2/3, ROC-AUC increases from 0.6772 to 0.7423; PR-AUC = 0.2171; Lift@10 = 3.15x.
+
+Key business drivers remain significant after EXT_SOURCE control: CC utilization >100%, bureau overdue >=2, bureau debt/credit >100%, previous refusal >50%, late payment >30%.
+
+13. Risk Segment Reconciliation
+
+Step 6 Dashboard is the canonical risk segment for presentation. Step 7 Python rebuilt score is used for diagnostic reproducibility. Buckets differ slightly, but both reconcile to 307,511 customers and 24,825 defaults, and both show default rate rising from low to very high signal.
+
+14. BUREAU_DEBT_CREDIT_RATIO_MAX Note
+
+BUREAU_DEBT_CREDIT_RATIO_MAX is outlier-sensitive: KS is high but point-biserial is close to zero and the mean direction is counterintuitive. Use MEAN/binned debt-credit burden for business interpretation rather than MAX.
+
+Interpretation notes
+
+Step 7 Diagnostic Analytics - Defensible Logit Results
+
+Data
+
+Input: final_customer_analysis_train.csv.gz
+
+Rows used: 307,511
+
+Default rate: 8.07%
+
+Method
+
+Primary model: hierarchical binary logistic regression.
+
+No resampling/SMOTE: giữ natural prevalence 8.07% để odds ratio không bị bóp méo.
+
+Nonlinear variables như credit-income và annuity-income dùng dạng binned categorical.
+
+Continuous VIF check được chạy riêng để tránh multicollinearity trước khi diễn giải OR.
+
+BB_* không đưa vào main full model; dùng sensitivity vì train/test covariate shift.
+
+Key Files
+
+01_diagnostic_feature_catalog.csv
+
+02_missing_handling_report.csv
+
+03_vif_multicollinearity_report.csv
+
+04_bivariate_categorical_association.csv
+
+05_numeric_association.csv
+
+06_hierarchical_logit_model_comparison.csv
+
+07_best_logit_odds_ratio_table.csv
+
+08_risk_segment_standalone_test.csv
+
+09_bb_feature_sensitivity_model_comparison.csv
+
+10_final_key_results_summary.json
+
+Executive Result
+
+Best main diagnostic model: M5_full_plus_high_burden_late_interaction
+
+ROC-AUC: 0.6851
+
+PR-AUC: 0.1689
+
+Lift@10%: 2.53x
+
+Top 10% default rate: 20.43%
+
+Important Guardrail
+
+Diagnostic odds ratios are association evidence, not causal proof. Demographic/profile variables are context only, not direct rejection rules.
+
+Code triển khai của Chương 7
+
+Các đoạn code dưới đây là snippet cốt lõi theo từng mục nhỏ trong chương, không phải dump toàn bộ script. Mục tiêu là cho người đọc thấy đoạn code nào tạo ra loại kết quả nào.
+
+7.1. Code kiểm tra VIF trước khi diễn giải odds ratio
+
+Mục đích: Mục đích: tránh đưa các biến quá tương quan vào cùng logit làm OR đổi dấu hoặc phình vô nghĩa.
+
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+from sklearn.preprocessing import StandardScaler
+
+continuous_cols = [
+
+    "AMT_CREDIT", "AMT_GOODS_PRICE",
+
+    "CREDIT_INCOME_RATIO", "ANNUITY_INCOME_RATIO",
+
+]
+
+X_vif = train_master[continuous_cols].replace([np.inf, -np.inf], np.nan).dropna()
+
+X_scaled = StandardScaler().fit_transform(X_vif)
+
+vif_report = pd.DataFrame({
+
+    "feature": continuous_cols,
+
+    "VIF": [variance_inflation_factor(X_scaled, i) for i in range(len(continuous_cols))]
+
+}).sort_values("VIF", ascending=False)
+
+display(vif_report)
+
+7.2. Code bin biến phi tuyến cho Logistic Regression
+
+Mục đích: Mục đích: credit-income ratio đã cho pattern phi tuyến ở Step 4, nên đưa vào logit dạng nhóm thay vì continuous linear.
+
+def credit_income_group(x):
+
+    if pd.isna(x):
+
+        return "Missing"
+
+    if x <= 1:
+
+        return "<=1x"
+
+    if x <= 2:
+
+        return "1x-2x"
+
+    if x <= 4:
+
+        return "2x-4x"
+
+    if x <= 6:
+
+        return "4x-6x"
+
+    return ">6x"
+
+train_diag["D7_CREDIT_INCOME_GROUP"] = train_diag["CREDIT_INCOME_RATIO"].map(credit_income_group)
+
+7.3. Code chạy hierarchical logit
+
+Mục đích: Mục đích: kiểm tra từng block profile/affordability/credit history/payment đóng góp thêm bao nhiêu vào mô hình.
+
+import statsmodels.api as sm
+
+from sklearn.metrics import roc_auc_score, average_precision_score
+
+def fit_logit_formula(df, y_col, x_cols):
+
+    X = pd.get_dummies(df[x_cols], drop_first=True, dtype=float)
+
+    X = sm.add_constant(X, has_constant="add")
+
+    y = df[y_col].astype(float)
+
+    model = sm.Logit(y, X).fit(disp=False, maxiter=200)
+
+    pred = model.predict(X)
+
+    return {
+
+        "model": model,
+
+        "n_effective": len(df),
+
+        "roc_auc": roc_auc_score(y, pred),
+
+        "pr_auc": average_precision_score(y, pred),
+
+        "log_likelihood": model.llf,
+
+        "aic": model.aic,
+
+        "bic": model.bic,
+
+    }
+
+profile_cols = ["D7_AGE_GROUP", "D7_EDUCATION_GROUP"]
+
+afford_cols = ["D7_CREDIT_INCOME_GROUP", "D7_ANNUITY_INCOME_GROUP"]
+
+credit_cols = ["D7_BUREAU_DEBT_CREDIT_GROUP", "D7_PREV_REFUSAL_GROUP"]
+
+payment_cols = ["D7_LATE_PAYMENT_GROUP", "D7_CC_UTILIZATION_GROUP"]
+
+core_result = fit_logit_formula(
+
+    train_diag,
+
+    TARGET,
+
+    profile_cols + afford_cols + credit_cols + payment_cols,
+
+)
+
+7.4. Code xuất odds ratio, confidence interval và p-value
+
+Mục đích: Mục đích: biến hệ số logit thành OR dễ nói với business: OR > 1 nghĩa là odds default cao hơn nhóm tham chiếu.
+
+model = core_result["model"]
+
+params = model.params
+
+conf = model.conf_int()
+
+or_table = pd.DataFrame({
+
+    "term": params.index,
+
+    "coef_log_odds": params.values,
+
+    "odds_ratio": np.exp(params.values),
+
+    "ci95_low_or": np.exp(conf[0].values),
+
+    "ci95_high_or": np.exp(conf[1].values),
+
+    "p_value": model.pvalues.values,
+
+})
+
+or_table = or_table.query("term != 'const'").sort_values("odds_ratio", ascending=False)
+
+display(or_table.head(30))
+
+Chương 8 — Machine Learning Modeling
+
+Vai trò trong pipeline: Benchmark, governance-safe model, three-way decision, fairness và proxy-bias check.
+
+Liên kết với chương sau: ML score chỉ có giá trị khi được chuyển thành chính sách review có governance, monitoring và human-in-loop.
+
+Step 8 - Machine Learning Report
+
+Executive-first version for business review, with technical appendix
+
+1. Executive Brief
+
+▶ Trong 100 hồ sơ, công cụ giúp chia thành khoảng 70 hồ sơ an toàn, 20 hồ sơ cần xem kỹ và 10 hồ sơ rủi ro cao; mục tiêu là ưu tiên thẩm định, không thay con người ra quyết định.
+
+Trong 100 hồ sơ vay được đưa vào công cụ, khoảng 70 hồ sơ được xếp vào vùng an toàn, khoảng 20 hồ sơ cần xem kỹ hơn, và khoảng 10 hồ sơ thuộc vùng rủi ro cao. Nhóm an toàn có tỷ lệ gặp khó khăn thanh toán khoảng 4%, nhóm cần xem kỹ khoảng 16%, còn nhóm rủi ro cao khoảng 33%.
+
+Điểm mạnh của công cụ là giúp đội thẩm định tập trung vào đúng phần hồ sơ đáng chú ý nhất. Nếu chỉ xem 30 hồ sơ được công cụ đánh dấu cần review hoặc rủi ro cao, đội thẩm định có thể bắt được khoảng 7 trên 10 trường hợp có vấn đề trong tập kiểm tra.
+
+Tuy nhiên công cụ này không nên dùng để tự động từ chối khách hàng. Khi bỏ các thông tin nhạy cảm như nghề nghiệp, nơi làm việc và giới tính, độ chính xác gần như không giảm, nhưng chênh lệch giữa các nhóm khách hàng vẫn còn. Điều này cho thấy công cụ vẫn có thể học tín hiệu gián tiếp từ các dữ liệu khác.
+
+Khuyến nghị cuối cùng: dùng công cụ để ưu tiên thẩm định và phân tầng rủi ro; con người vẫn là người ra quyết định cuối cùng.
+
+2. Mục tiêu
+
+▶ Mục tiêu: biến các phát hiện ở dashboard và diagnostic thành một công cụ chấm điểm rủi ro để ưu tiên hồ sơ cần thẩm định, không phải để tự động duyệt hoặc từ chối.
+
+Step 8 là bước chuyển từ phân tích sang vận hành. Các bước trước đã cho thấy những nhóm tín hiệu quan trọng: khả năng chi trả, lịch sử tín dụng, hành vi thanh toán và phân khúc rủi ro.
+
+3. Kết quả dùng được ngay: Three-way Decision
+
+▶ Cứ 100 hồ sơ, công cụ chia khoảng 70 an toàn, 20 cần xem kỹ và 10 rủi ro cao. Chỉ review 30% hồ sơ được đánh dấu vẫn bắt được phần lớn các ca có vấn đề.
+
+Decision zone
+
+Customers
+
+Defaults
+
+Default rate
+
+Share
+
+Average score
+
+AUTO_APPROVE
+
+43323
+
+1835
+
+0.0424
+
+0.7044
+
+0.2325
+
+MANUAL_REVIEW
+
+12023
+
+1894
+
+0.1575
+
+0.1955
+
+0.6081
+
+STRICT_REVIEW_OR_REJECT
+
+6157
+
+2034
+
+0.3304
+
+0.1001
+
+0.7967
+
+↳ Nghĩa là: Nhóm rủi ro cao có default rate khoảng 33.04%, gấp hơn 3.5 lần mức trung bình validation 9.37%. Đây là nơi nên dồn công sức thẩm định.
+
+4. Công cụ chạy tốt thế nào: Benchmark
+
+▶ Thử 11 phương pháp; nhóm gradient boosting thắng rõ. Ba phương pháp tốt nhất chênh nhau rất nhỏ, nên lựa chọn cuối không chỉ dựa vào điểm cao nhất mà còn dựa vào khả năng kiểm soát.
+
+Model
+
+Group
+
+ROC-AUC
+
+PR-AUC
+
+KS
+
+Lift@10
+
+Precision@10
+
+Recall@10
+
+Brier
+
+XGBoost benchmark
+
+boosting
+
+0.7848
+
+0.3026
+
+0.4285
+
+3.5169
+
+0.3295
+
+0.3517
+
+0.1797
+
+CatBoost benchmark
+
+boosting
+
+0.7846
+
+0.3035
+
+0.4324
+
+3.5498
+
+0.3326
+
+0.3550
+
+0.1843
+
+LightGBM benchmark
+
+boosting
+
+0.7838
+
+0.3008
+
+0.4308
+
+3.5255
+
+0.3304
+
+0.3526
+
+0.1705
+
+HistGradientBoosting numeric
+
+boosting_sklearn
+
+0.7786
+
+0.2944
+
+0.4204
+
+3.4718
+
+0.3253
+
+0.3472
+
+0.0754
+
+Logistic Regression OHE
+
+linear
+
+0.7716
+
+0.2820
+
+0.4067
+
+3.3694
+
+0.3157
+
+0.3370
+
+0.2182
+
+Random Forest
+
+bagging
+
+0.7595
+
+0.2686
+
+0.3844
+
+3.2479
+
+0.3043
+
+0.3248
+
+0.2047
+
+Extra Trees
+
+bagging
+
+0.7536
+
+0.2556
+
+0.3805
+
+3.1664
+
+0.2967
+
+0.3167
+
+0.2233
+
+Decision Tree
+
+tree
+
+0.7291
+
+0.2172
+
+0.3480
+
+2.7656
+
+0.2591
+
+0.2766
+
+0.2277
+
+Gaussian Naive Bayes numeric
+
+probabilistic
+
+0.6026
+
+0.1255
+
+0.1724
+
+1.4748
+
+0.1382
+
+0.1475
+
+0.1313
+
+Dummy prevalence
+
+baseline
+
+0.5000
+
+0.0937
+
+0.0000
+
+0.9733
+
+0.0912
+
+0.0973
+
+0.0852
+
+↳ Nghĩa là: ROC-AUC đo khả năng xếp khách hàng rủi ro lên trên. 0.5 là gần như đoán mò, 1.0 là hoàn hảo. Mức quanh 0.78 là tốt rõ rệt cho bài toán tín dụng dạng bảng.
+
+5. Governance, Fairness & Proxy Bias
+
+▶ Bỏ nghề nghiệp, nơi làm việc và giới tính gần như không giảm độ chính xác, nhưng cũng không xóa được thiên lệch. Công cụ học lại tín hiệu đó qua biến khác. Vì vậy không được dùng để auto-reject.
+
+5.1 Governance sensitivity
+
+Variant
+
+Dropped sensitive/profile features
+
+ROC-AUC
+
+PR-AUC
+
+Lift@10
+
+Delta AUC
+
+Original
+
+None
+
+0.7838
+
+0.3008
+
+3.5255
+
+0.0000
+
+Without occupation/organization
+
+Occupation + organization
+
+0.7835
+
+0.2999
+
+3.5412
+
+-0.0003
+
+Without occupation/organization/gender
+
+Occupation + organization + gender
+
+0.7824
+
+0.2991
+
+3.4718
+
+-0.0014
+
+↳ Nghĩa là: Bỏ occupation, organization và gender chỉ làm ROC-AUC giảm khoảng 0.0014. Đây gần như là chi phí miễn phí về hiệu năng, nên bản operational nên bỏ các biến này.
+
+5.2 Fairness gap
+
+Model
+
+Group
+
+High-risk rate gap
+
+Recall gap among defaults
+
+Original LightGBM governance baseline
+
+Occupation
+
+0.2676
+
+0.4065
+
+Original LightGBM governance baseline
+
+Organization
+
+0.1854
+
+0.5298
+
+Original LightGBM governance baseline
+
+Gender
+
+0.0478
+
+0.0802
+
+LightGBM without occupation/organization
+
+Occupation
+
+0.2381
+
+0.3328
+
+LightGBM without occupation/organization
+
+Organization
+
+0.1965
+
+0.4778
+
+LightGBM without occupation/organization
+
+Gender
+
+0.0492
+
+0.0866
+
+LightGBM without occupation/organization/gender
+
+Occupation
+
+0.2291
+
+0.3538
+
+LightGBM without occupation/organization/gender
+
+Organization
+
+0.1799
+
+0.4089
+
+LightGBM without occupation/organization/gender
+
+Gender
+
+0.0297
+
+0.0418
+
+↳ Nghĩa là: Occupation gap chỉ giảm từ khoảng 0.27 xuống 0.23; organization gap gần như đứng yên quanh 0.18-0.20. Đây là proxy bias, không phải fairness đã được giải quyết.
+
+5.3 Driver evidence
+
+Feature
+
+Gain share
+
+Gain
+
+Split count
+
+V3_EXT_SOURCE_MEAN
+
+0.1634
+
+778907.3212
+
+525
+
+ORGANIZATION_TYPE
+
+0.0986
+
+470003.5679
+
+4560
+
+V3_EXT_SOURCE_2_x_EXT_SOURCE_3
+
+0.0541
+
+257891.6504
+
+468
+
+V3_ANNUITY_CREDIT_RATIO
+
+0.0260
+
+124038.9305
+
+924
+
+V3_EXT_SOURCE_MIN
+
+0.0218
+
+103683.3965
+
+339
+
+BUREAU_DEBT_CREDIT_RATIO_MAX
+
+0.0207
+
+98873.5481
+
+494
+
+PREV_CREDIT_APPLICATION_RATIO_MEAN
+
+0.0185
+
+88195.6007
+
+623
+
+OCCUPATION_TYPE
+
+0.0184
+
+87559.9244
+
+941
+
+BUREAU_DEBT_CREDIT_RATIO_MEAN
+
+0.0123
+
+58518.0113
+
+336
+
+INST_LATE_PAYMENT_RATE
+
+0.0122
+
+58058.1826
+
+314
+
+↳ Nghĩa là: Organization là feature quan trọng thứ 2, nhưng khi bỏ nó model gần như không mất điểm. Điều này củng cố kết luận rằng model có thể tái dựng tín hiệu organization qua các proxy khác.
+
+6. Khuyến nghị cuối
+
+▶ Dùng công cụ để ưu tiên thẩm định và phân tầng rủi ro; chọn bản đã bỏ biến nhạy cảm; giám sát công bằng định kỳ; con người vẫn ra quyết định cuối.
+
+Khuyến nghị operational:
+
+Chọn bản không dùng occupation, organization và gender làm candidate theo hướng governance.
+
+Dùng score để phân tầng hồ sơ thành ba vùng.
+
+Không dùng model để auto-reject.
+
+Theo dõi fairness gap theo subgroup.
+
+Khi dùng score như xác suất, ưu tiên bản đã calibration.
+
+Câu chốt: Công cụ đã đủ mạnh để ưu tiên review, nhưng chưa đủ điều kiện governance để tự động ra quyết định tín dụng.
+
+7. Tầng kỹ thuật - Data Used
+
+▶ Data train có nhãn để đánh giá model; test không có nhãn nên chỉ dùng để xuất score và kiểm tra phân phối.
+
+dataset
+
+rows
+
+columns
+
+default_rate
+
+duplicate_ids
+
+train
+
+307511
+
+271
+
+0.080729
+
+0
+
+test
+
+48744
+
+271
+
+0
+
+↳ Nghĩa là: Mọi chỉ số đánh giá như ROC-AUC, KS, Lift và fairness đều được tính trên validation tách từ train, không tính trên test.
+
+8. Tầng kỹ thuật - Validation
+
+▶ Đánh giá trên một tập khó hơn, có default rate 9.37% so với fit/calibration khoảng 7.75%, nên kết quả nên đọc như ước lượng thận trọng.
+
+split
+
+rows
+
+default_rate
+
+fit_train
+
+196806
+
+0.077487
+
+calibration
+
+49202
+
+0.077477
+
+final_validation
+
+61503
+
+0.093703
+
+test_no_target
+
+48744
+
+↳ Nghĩa là: Đây là hard covariate split theo DAYS_REGISTRATION, không phải out-of-time thật.
+
+9. Tầng kỹ thuật - Calibration
+
+▶ Đã hiệu chỉnh điểm số để đọc gần hơn như xác suất; Brier giảm từ khoảng 0.17 xuống khoảng 0.075, còn thứ hạng rủi ro không đổi.
+
+Model
+
+Calibration group
+
+ROC-AUC
+
+PR-AUC
+
+KS
+
+Lift@10
+
+Brier
+
+Log loss
+
+Original LightGBM governance baseline Platt ca...
+
+calibration_check_platt
+
+0.7838
+
+0.3008
+
+0.4308
+
+3.5255
+
+0.0753
+
+0.2643
+
+LightGBM benchmark Platt calibrated
+
+calibration_check_platt
+
+0.7838
+
+0.3008
+
+0.4308
+
+3.5255
+
+0.0753
+
+0.2643
+
+LightGBM without occupation/organization Platt...
+
+calibration_check_platt
+
+0.7835
+
+0.2999
+
+0.4289
+
+3.5412
+
+0.0754
+
+0.2645
+
+LightGBM without occupation/organization/gende...
+
+calibration_check_platt
+
+0.7824
+
+0.2991
+
+0.4283
+
+3.4718
+
+0.0755
+
+0.2649
+
+Original LightGBM governance baseline raw score
+
+calibration_check_raw
+
+0.7838
+
+0.3008
+
+0.4308
+
+3.5255
+
+0.1705
+
+0.5074
+
+LightGBM benchmark raw score
+
+calibration_check_raw
+
+0.7838
+
+0.3008
+
+0.4308
+
+3.5255
+
+0.1705
+
+0.5074
+
+LightGBM without occupation/organization raw s...
+
+calibration_check_raw
+
+0.7835
+
+0.2999
+
+0.4289
+
+3.5412
+
+0.1782
+
+0.5260
+
+LightGBM without occupation/organization/gende...
+
+calibration_check_raw
+
+0.7824
+
+0.2991
+
+0.4283
+
+3.4718
+
+0.1758
+
+0.5206
+
+↳ Nghĩa là: Raw score dùng tốt để xếp hạng; Platt calibrated score nên dùng khi cần nói gần nghĩa xác suất default hơn.
+
+10. Tầng kỹ thuật - Score PSI
+
+▶ Score trên test khá ổn định so với validation, PSI khoảng 0.02-0.03, mức thấp.
+
+Model
+
+Score PSI validation vs test
+
+Validation score mean
+
+Test score mean
+
+Original LightGBM governance baseline
+
+0.0252
+
+0.3624
+
+0.3267
+
+LightGBM without occupation/organization
+
+0.0273
+
+0.3753
+
+0.3375
+
+LightGBM without occupation/organization/gender
+
+0.0229
+
+0.3714
+
+0.3371
+
+↳ Nghĩa là: PSI thấp cho thấy score distribution không lệch mạnh trên test, nhưng test không có nhãn nên không chứng minh được performance đúng/sai.
+
+11. Tầng kỹ thuật - Validation Representativeness
+
+▶ Tập kiểm tra fairness có thành phần hơi lệch, ví dụ nhóm không rõ organization thấp hơn khoảng 6.85 điểm phần trăm, nên không tuyên bố production chắc chắn có gap y hệt.
+
+Feature
+
+Group
+
+Development %
+
+Validation %
+
+Difference pp
+
+Abs difference pp
+
+ORGANIZATION_TYPE
+
+XNA
+
+19.377
+
+12.526
+
+-6.851
+
+6.851
+
+OCCUPATION_TYPE
+
+__MISSING__
+
+32.520
+
+26.646
+
+-5.875
+
+5.875
+
+CODE_GENDER
+
+F
+
+66.449
+
+63.376
+
+-3.073
+
+3.073
+
+CODE_GENDER
+
+M
+
+33.550
+
+36.623
+
+3.073
+
+3.073
+
+ORGANIZATION_TYPE
+
+Business Entity Type 3
+
+21.667
+
+23.885
+
+2.218
+
+2.218
+
+OCCUPATION_TYPE
+
+Core staff
+
+8.618
+
+10.356
+
+1.738
+
+1.738
+
+OCCUPATION_TYPE
+
+Managers
+
+6.678
+
+8.037
+
+1.359
+
+1.359
+
+ORGANIZATION_TYPE
+
+Self-employed
+
+12.272
+
+13.368
+
+1.096
+
+1.096
+
+OCCUPATION_TYPE
+
+Sales staff
+
+10.254
+
+11.180
+
+0.926
+
+0.926
+
+ORGANIZATION_TYPE
+
+Military
+
+0.721
+
+1.398
+
+0.677
+
+0.677
+
+OCCUPATION_TYPE
+
+Laborers
+
+17.813
+
+18.477
+
+0.664
+
+0.664
+
+OCCUPATION_TYPE
+
+Accountants
+
+3.087
+
+3.606
+
+0.519
+
+0.519
+
+↳ Nghĩa là: Fairness gap phải được đọc kèm composition của validation set.
+
+▶ Phần code được đưa xuống phụ lục để thân bài không bị loãng, nhưng vẫn đủ để kiểm tra kỹ thuật.
+
+▶ Nếu làm slide, chỉ cần giữ câu chuyện: mục tiêu → 70/20/10 → công cụ tốt → cảnh báo proxy bias → khuyến nghị.
+
+12. Glossary
+
+ROC-AUC: Chỉ số đo khả năng xếp hạng khách hàng rủi ro cao lên trước khách hàng rủi ro thấp.
+
+PR-AUC: Chỉ số hữu ích khi lớp default hiếm.
+
+KS: Đo mức tách biệt giữa phân phối score của nhóm default và non-default.
+
+Lift@10: Nếu chỉ xem 10% hồ sơ rủi ro cao nhất, tỷ lệ default cao hơn chọn ngẫu nhiên bao nhiêu lần.
+
+Brier score: Sai số bình phương trung bình của xác suất dự báo.
+
+Calibration: Hiệu chỉnh score để xác suất dự báo gần xác suất thực tế hơn.
+
+Proxy bias: Model không dùng trực tiếp biến nhạy cảm nhưng vẫn học lại tín hiệu tương tự qua biến khác.
+
+PSI: Chỉ số đo mức lệch phân phối giữa hai tập dữ liệu hoặc hai tập score.
+
+Human-in-loop: Con người vẫn kiểm tra và ra quyết định cuối cùng.
+
+Code triển khai của Chương 8
+
+Các đoạn code dưới đây là snippet cốt lõi theo từng mục nhỏ trong chương, không phải dump toàn bộ script. Mục tiêu là cho người đọc thấy đoạn code nào tạo ra loại kết quả nào.
+
+8.1. Code split trước target encoding để chống leakage
+
+Mục đích: Mục đích: validation không được tham gia tạo target-encoding feature; nếu không metric sẽ lạc quan giả.
+
+from sklearn.model_selection import train_test_split
+
+X_base = train_master.drop(columns=[TARGET])
+
+y = train_master[TARGET].astype(int)
+
+X_fit, X_val, y_fit, y_val = train_test_split(
+
+    X_base,
+
+    y,
+
+    test_size=0.20,
+
+    random_state=42,
+
+    stratify=y,
+
+)
+
+# Target encoding must be fitted on X_fit + y_fit only, then transformed on X_val/test.
+
+8.2. Code leak-free target encoding
+
+Mục đích: Mục đích: tạo encoding cho category nhưng không dùng target của validation.
+
+def smoothed_target_encoding_fit(x, y, smoothing=30):
+
+    global_mean = y.mean()
+
+    stats = pd.DataFrame({"x": x, "y": y}).groupby("x")["y"].agg(["mean", "count"])
+
+    smooth = (stats["mean"] * stats["count"] + global_mean * smoothing) / (stats["count"] + smoothing)
+
+    return smooth.to_dict(), global_mean
+
+def apply_target_encoding(x, mapping, global_mean):
+
+    return x.map(mapping).fillna(global_mean).astype(float)
+
+mapping, gm = smoothed_target_encoding_fit(X_fit["OCCUPATION_TYPE"], y_fit)
+
+X_fit["TE_OCCUPATION_TYPE"] = apply_target_encoding(X_fit["OCCUPATION_TYPE"], mapping, gm)
+
+X_val["TE_OCCUPATION_TYPE"] = apply_target_encoding(X_val["OCCUPATION_TYPE"], mapping, gm)
+
+8.3. Code train LightGBM champion
+
+Mục đích: Mục đích: dùng boosting model để xếp hạng rủi ro trên tabular credit data.
+
+from lightgbm import LGBMClassifier, early_stopping, log_evaluation
+
+lgb_model = LGBMClassifier(
+
+    objective="binary",
+
+    n_estimators=5000,
+
+    learning_rate=0.03,
+
+    num_leaves=64,
+
+    subsample=0.8,
+
+    colsample_bytree=0.8,
+
+    class_weight="balanced",
+
+    random_state=42,
+
+    device="gpu",
+
+)
+
+lgb_model.fit(
+
+    X_fit_model, y_fit,
+
+    eval_set=[(X_val_model, y_val)],
+
+    eval_metric="auc",
+
+    callbacks=[early_stopping(200), log_evaluation(300)],
+
+)
+
+val_score = lgb_model.predict_proba(X_val_model)[:, 1]
+
+8.4. Code tính metrics chính
+
+Mục đích: Mục đích: với default rate khoảng 8%, không dùng accuracy làm metric chính; dùng AUC, PR-AUC, KS, Lift, Brier.
+
+from sklearn.metrics import roc_auc_score, average_precision_score, brier_score_loss
+
+from scipy.stats import ks_2samp
+
+def lift_at_top_pct(y_true, score, pct=0.10):
+
+    df = pd.DataFrame({"y": y_true, "score": score}).sort_values("score", ascending=False)
+
+    top = df.head(int(len(df) * pct))
+
+    return top["y"].mean() / df["y"].mean()
+
+metrics = {
+
+    "roc_auc": roc_auc_score(y_val, val_score),
+
+    "pr_auc": average_precision_score(y_val, val_score),
+
+    "ks": ks_2samp(val_score[y_val == 1], val_score[y_val == 0]).statistic,
+
+    "lift_at_10pct": lift_at_top_pct(y_val, val_score, pct=0.10),
+
+    "brier": brier_score_loss(y_val, val_score),
+
+}
+
+display(pd.DataFrame([metrics]))
+
+8.5. Code three-way decision policy
+
+Mục đích: Mục đích: chuyển score thành Green/Yellow/Red để review có ưu tiên, không auto-reject.
+
+low_thr = np.quantile(val_score, 0.7044)
+
+high_thr = np.quantile(val_score, 0.8999)
+
+def three_way_decision(score):
+
+    if score <= low_thr:
+
+        return "AUTO_APPROVE"
+
+    if score >= high_thr:
+
+        return "STRICT_REVIEW_OR_REJECT"
+
+    return "MANUAL_REVIEW"
+
+policy = pd.DataFrame({"y_true": y_val, "score": val_score})
+
+policy["decision"] = policy["score"].map(three_way_decision)
+
+policy_summary = (
+
+    policy.groupby("decision")
+
+    .agg(
+
+        customers=("y_true", "size"),
+
+        defaults=("y_true", "sum"),
+
+        default_rate=("y_true", "mean"),
+
+        avg_score=("score", "mean"),
+
+    )
+
+    .reset_index()
+
+)
+
+display(policy_summary)
+
+8.6. Code governance sensitivity bỏ biến nhạy cảm
+
+Mục đích: Mục đích: kiểm tra bỏ occupation/organization/gender mất bao nhiêu AUC và fairness gap còn không.
+
+sensitive_patterns = ["OCCUPATION", "ORGANIZATION", "CODE_GENDER"]
+
+drop_cols = [
+
+    c for c in X_fit_model.columns
+
+    if any(pattern in c.upper() for pattern in sensitive_patterns)
+
+]
+
+X_fit_safe = X_fit_model.drop(columns=drop_cols)
+
+X_val_safe = X_val_model.drop(columns=drop_cols)
+
+safe_model = LGBMClassifier(**lgb_model.get_params())
+
+safe_model.fit(
+
+    X_fit_safe, y_fit,
+
+    eval_set=[(X_val_safe, y_val)],
+
+    eval_metric="auc",
+
+    callbacks=[early_stopping(200), log_evaluation(300)],
+
+)
+
+safe_score = safe_model.predict_proba(X_val_safe)[:, 1]
+
+delta_auc = roc_auc_score(y_val, safe_score) - roc_auc_score(y_val, val_score)
+
+print("Delta AUC after dropping sensitive features:", delta_auc)
+
+Chương 9 — Business Conclusion & Recommendation
+
+Vai trò trong pipeline: Chuyển bằng chứng từ dashboard, diagnostic và ML thành khuyến nghị vận hành.
+
+Liên kết với chương sau: Chương cuối chuyển toàn bộ bằng chứng thành khuyến nghị business và phạm vi triển khai có trách nhiệm.
+
+Step 9 - Kết luận & Khuyến nghị Kinh doanh
+
+Kết luận data-driven dựa trên bằng chứng từ Step 1-8
+
+1. Tóm tắt điều hành
+
+▶ Review khoảng 29.56% hồ sơ Yellow + Red có thể bắt được khoảng 67.93% ca default trong validation; score chỉ dùng để ưu tiên thẩm định, không thay con người quyết định.
+
+Project đã tạo được một chuỗi bằng chứng đầy đủ: từ dữ liệu khách hàng 307,511 dòng train, baseline default 8.07%, dashboard phát hiện nhóm rủi ro, diagnostic xác nhận bằng mô hình giải thích, và ML chuyển hóa thành score vận hành.
+
+Khuyến nghị cuối cùng là triển khai công cụ như **decision-support system**: hỗ trợ đội thẩm định ưu tiên hồ sơ cần xem kỹ, không thay thế quyết định tín dụng của con người. Bản nên dùng cho vận hành là bản đã bỏ occupation, organization và gender vì chỉ mất khoảng 0.0014 ROC-AUC so với bản gốc nhưng phù hợp governance hơn.
+
+Kết quả business dễ hiểu nhất: trên validation khó hơn với default rate 9.37%, bản governance-safe chia hồ sơ thành khoảng 70.44% vùng Green, 19.55% vùng Yellow và 10.01% vùng Red. Nếu review Yellow + Red, chỉ cần xem 29.56% hồ sơ nhưng bắt được khoảng 67.93% ca có vấn đề trong validation. Vì validation có default rate cao hơn population train 8.07%, các default rate theo vùng khi triển khai thực tế có thể thấp hơn một chút; giá trị chính cần giữ là thứ hạng rủi ro và khả năng ưu tiên đúng nhóm cần review.
+
+2. Khuyến nghị quyết định
+
+▶ Chọn hướng triển khai ba vùng: Green xử lý nhanh có kiểm soát, Yellow manual review, Red strict review; tuyệt đối không dùng score để auto-reject.
+
+Bảng dưới đây dùng kết quả của model governance-safe, tức là bản đã bỏ occupation, organization và gender.
+
+Vùng rủi ro
+
+Tỷ trọng
+
+Tỷ lệ default
+
+Hành động vận hành
+
+Kiểm soát bởi con người
+
+Xanh (Green) / Ứng viên xử lý nhanh
+
+70.44%
+
+4.27%
+
+Xử lý nhanh hoặc review đơn giản nếu không vi phạm policy cứng.
+
+Không bỏ qua KYC, xác minh thu nhập và các rule bắt buộc.
+
+Vàng (Yellow) / Review thủ công
+
+19.55%
+
+15.92%
+
+Thẩm định thủ công: kiểm tra ổn định thu nhập, lịch sử trả nợ, nợ bên ngoài, lý do bị từ chối.
+
+Người thẩm định phải ghi lý do override và quyết định cuối.
+
+Đỏ (Red) / Review nghiêm ngặt
+
+10.01%
+
+32.50%
+
+Review nâng cao; cân nhắc hạn mức thấp hơn, bổ sung chứng từ, tài sản đảm bảo, pricing review hoặc từ chối sau thẩm định.
+
+Không tự động từ chối chỉ từ score; cần kiểm tra tuân thủ và fairness.
+
+↳ Nghĩa là: Red zone có default rate 32.50%, cao khoảng 3.47 lần validation baseline 9.37%. Vì validation khó hơn population train 8.07%, tỷ lệ thực tế có thể thấp hơn một chút; điều quan trọng là thứ tự rủi ro tách rất rõ.
+
+3. Chuỗi bằng chứng từ Step 1-8
+
+▶ Điểm mạnh của bài là ba lớp bằng chứng nối nhau: dashboard chỉ ra pattern, diagnostic kiểm chứng pattern, ML biến pattern thành score và policy.
+
+Section này đóng vai trò nhìn toàn cảnh: mỗi dòng nối một finding từ các bước trước với ý nghĩa business và hành động tương ứng.
+
+Nhóm bằng chứng
+
+Số liệu
+
+Ý nghĩa business
+
+Hành động
+
+Baseline danh mục
+
+307,511 khách hàng train; 24,825 khách hàng default; default baseline 8.07%; 271 cột sau master table.
+
+Default là sự kiện thiểu số, nên chính sách phê duyệt/review phải tập trung vào xếp hạng và ưu tiên, không dùng accuracy.
+
+Theo dõi risk band, lift, captured-default rate và governance metrics như KPI quyết định.
+
+Áp lực thanh toán
+
+Late payment 50%+ default 16.44% (2.04x baseline); underpayment 50%+ default 13.93% (1.73x). Nguồn: Step5 table 08_installment_behavior_default_rates.csv.
+
+Hành vi trả nợ là tín hiệu thanh khoản trực tiếp, mạnh hơn nhiều biến hồ sơ đơn thuần.
+
+Bắt buộc review lịch sử trả nợ với khách hàng có trả chậm/trả thiếu lặp lại.
+
+Sử dụng thẻ tín dụng
+
+Credit-card utilization >100% default 25.50% (3.16x baseline). Nguồn: Step5 table 09_credit_card_behavior_default_rates.csv. Diagnostic robustness: OR 2.76x, CI 95% [2.36; 3.23], p<0.001.
+
+Thẻ gần hết hạn mức hoặc vượt hạn mức là một trong các tín hiệu rủi ro rõ nhất.
+
+Xem high utilization là trigger review mạnh, không phải rule tự động từ chối.
+
+Lịch sử từ chối và áp lực bureau
+
+Previous refusal 75-100% default 17.79% (Step5 table 07); bureau active loan count 6+ default 13.38% (Step5 table 06); diagnostic: previous refusal >50% OR 1.67x, CI 95% [1.41; 1.99], p<0.001.
+
+Áp lực tín dụng bên ngoài và lịch sử bị từ chối vẫn có giá trị sau khi kiểm soát thống kê.
+
+Review nghĩa vụ nợ bên ngoài, lý do bị từ chối trước đây và debt burden bureau trước phê duyệt.
+
+Khả năng chi trả phi tuyến
+
+Credit-income ratio 2-4 default 8.87%, trong khi nhóm 10+ là 6.84%.
+
+Tỷ lệ cao hơn không luôn xấu hơn; quy mô sản phẩm, hồ sơ thu nhập và hành vi phải đọc cùng nhau.
+
+Không đặt hard cut-off đơn giản chỉ dựa vào credit-income ratio.
+
+Diagnostic xác nhận
+
+Interpretable logit AUC 0.677, lift@10 2.47x; top 10% diagnostic risk group default 19.91%.
+
+Pattern trên dashboard không chỉ là hình ảnh; chúng còn tồn tại trong kiểm chứng đa biến.
+
+Dùng các finding này làm business rule dễ giải thích cho checklist review.
+
+ML score vận hành
+
+Governance-safe candidate AUC 0.782, PR-AUC 0.299, lift@10 3.47x, calibrated Brier 0.076.
+
+Model xếp hạng rủi ro tốt hơn random rõ rệt và tạo được score có thể dùng cho review.
+
+Triển khai như decision support để ưu tiên thẩm định, không phải quyết định tín dụng cuối.
+
+Governance và fairness
+
+Bỏ occupation/organization/gender làm AUC thay đổi -0.0014; occupation gap vẫn cao nên proxy bias còn tồn tại.
+
+Bỏ cột nhạy cảm là cần thiết nhưng chưa đủ; model vẫn học tín hiệu qua proxy.
+
+Bắt buộc human-in-loop, fairness monitoring và compliance review trước production.
+
+↳ Nghĩa là: Step 9 không đưa ra khuyến nghị mới từ cảm tính; mỗi hành động đều gắn với một bằng chứng định lượng từ các bước trước.
+
+Bảng dưới đây đóng vòng các câu hỏi business ở Step 1, để người đọc thấy mỗi câu hỏi ban đầu đã được trả lời bằng bằng chứng ở cuối pipeline.
+
+Câu hỏi business từ Step 1
+
+Câu trả lời data-driven ở Step 9
+
+Hành động business
+
+Nhóm khách hàng nào có rủi ro thanh toán cao hơn?
+
+Rủi ro cao tập trung ở khách có payment stress, utilization cao, previous refusal, bureau stress và external score thấp. Ví dụ utilization >100% default 25.50%, late payment 50%+ default 16.44%.
+
+Không dùng một biến đơn lẻ; đưa các tín hiệu này vào checklist manual/strict review.
+
+Khả năng chi trả có thể dùng làm rule phê duyệt không?
+
+Không nên dùng độc lập. Credit-income ratio 2-4 default 8.87%, trong khi nhóm 10+ chỉ 6.84%, cho thấy quan hệ không tuyến tính.
+
+Đọc affordability cùng repayment behavior và credit history.
+
+Dashboard pattern có đáng tin không?
+
+Có bằng chứng diagnostic: core logit AUC 0.677, lift@10 2.47x; nhiều driver vẫn p<0.001 khi kiểm soát đồng thời biến khác.
+
+Dùng diagnostic result làm logic giải thích cho review checklist.
+
+Có thể dùng ML để hỗ trợ ưu tiên hồ sơ không?
+
+Có. Governance-safe model đạt AUC 0.782, lift@10 3.47x; review 29.56% hồ sơ bắt được 67.93% ca default trong validation.
+
+Triển khai score như decision support, không phải auto-decision.
+
+Làm sao cân bằng tăng trưởng và kiểm soát rủi ro?
+
+Ba vùng rủi ro giúp không siết toàn bộ danh mục: Green 70.44%, Yellow 19.55%, Red 10.01%.
+
+Tập trung nguồn lực vào Yellow/Red thay vì review dàn trải.
+
+Có rủi ro fairness/pháp lý không?
+
+Có. Bỏ occupation/organization/gender chỉ làm AUC giảm 0.0014, nhưng subgroup gap vẫn còn, chứng tỏ proxy bias.
+
+Chọn model đã bỏ biến nhạy cảm, thêm fairness monitoring và human-in-loop.
+
+↳ Nghĩa là: Đây là cầu nối trực tiếp giữa Business Understanding và Recommendation: câu hỏi ban đầu không bị bỏ lửng mà được chuyển thành hành động.
+
+4. Khuyến nghị theo nhóm tín hiệu rủi ro
+
+▶ Các tín hiệu đáng ưu tiên nhất không phải hồ sơ nhân khẩu học, mà là hành vi thanh toán, mức sử dụng tín dụng, lịch sử bureau/refusal và external score.
+
+Section này là playbook hành động: nếu một tín hiệu xuất hiện trong hồ sơ, đội thẩm định nên kiểm tra gì và vì sao.
+
+Nhóm tín hiệu
+
+Finding từ dữ liệu
+
+Diagnostic / ML hỗ trợ
+
+Khuyến nghị business
+
+Hành vi thanh toán
+
+Late payment 50%+ default 16.44%; underpayment 50%+ default 13.93%. Nguồn drill-down: Step5 table 08.
+
+Late >30% vẫn significant: OR 1.46x, CI 95% [1.35; 1.59], p<0.001; INST_LATE_PAYMENT_RATE nằm trong nhóm ML driver quan trọng.
+
+Tạo checklist lịch sử trả nợ trước quyết định cuối.
+
+Áp lực thẻ tín dụng
+
+Utilization >100% default 25.50%, khoảng 3.16x baseline.
+
+CC utilization >100% vẫn mạnh: OR 2.76x, CI 95% [2.36; 3.23], p<0.001.
+
+Flag hành vi over-limit/high-utilization cho strict review.
+
+Lịch sử tín dụng bên ngoài
+
+Previous refusal 75-100% default 17.79% (Step5 table 07); active bureau loans 6+ default 13.38% (Step5 table 06).
+
+Bureau overdue >=2: OR 2.85x, CI 95% [2.14; 3.79], p<0.001; debt/credit >100%: OR 1.93x, CI 95% [1.67; 2.23], p<0.001.
+
+Dùng debt burden bureau, active loans và refusal history làm input review chính.
+
+Khả năng chi trả
+
+Credit-income 2-4 default 8.87%, nhưng 10+ chỉ 6.84%.
+
+Affordability có ích, nhưng quan hệ không đơn điệu.
+
+Đọc affordability cùng payment và credit history, không dùng làm hard rule độc lập.
+
+Biến hồ sơ/profile
+
+Age 20-30 default 11.44%; nam default 10.14%; lower secondary 10.93% vs higher education 5.36%.
+
+Age <=30 vẫn significant: OR 1.61x, CI 95% [1.51; 1.71], p<0.001; fairness gap còn tồn tại sau khi bỏ biến nhạy cảm.
+
+Chỉ dùng profile để phân tích phân khúc/fairness monitoring; không dùng demographic/profile làm rule từ chối.
+
+External score / black-box signal
+
+EXT_SOURCE là một trong các nhóm tín hiệu đơn biến mạnh nhất.
+
+Lowest EXT_SOURCE_3 group: OR 3.69x, CI 95% [3.46; 3.92], p<0.001; EXT_SOURCE mean là ML feature quan trọng nhất.
+
+Dùng để hỗ trợ xếp hạng, nhưng giải thích hạn chế; phải đi kèm lý do review minh bạch.
+
+↳ Nghĩa là: Những biến profile như tuổi, giới tính, nghề nghiệp có thể giúp hiểu bối cảnh nhưng không nên chuyển thành rule từ chối vì rủi ro fairness và pháp lý.
+
+5. Quy tắc chính sách business
+
+▶ Business policy nên tách rõ: model score dùng để xếp hàng ưu tiên; quyết định cuối vẫn là underwriting policy và con người.
+
+Khuyến nghị policy:
+
+Không auto-reject bằng model score.
+
+Không từ chối chỉ vì tuổi, giới tính, nghề nghiệp, nơi làm việc hoặc education.
+
+Không dùng affordability ratio như một hard cut-off đơn giản vì Step 4/6 cho thấy quan hệ không tuyến tính.
+
+Yellow/Red phải có checklist giải thích: repayment stress, credit-card utilization, bureau debt burden, previous refusal, external score.
+
+Override của underwriter phải được ghi lý do để sau này audit.
+
+Nếu business muốn dùng threshold để ra quyết định tài chính, cần bổ sung cost matrix: lợi nhuận từ khách hàng tốt, tổn thất khi default, chi phí manual review, recovery/LGD.
+
+6. Kết luận governance
+
+▶ Kết luận governance quan trọng nhất: bỏ biến nhạy cảm gần như không làm model yếu đi, nhưng fairness gap vẫn còn; đây là proxy bias nên cần kiểm soát liên tục.
+
+Step 8 cho thấy khi bỏ occupation, organization và gender, ROC-AUC giảm từ 0.7838 xuống 0.7824, tức chỉ giảm 0.0014. Tuy nhiên fairness gap không biến mất. Điều này có nghĩa là model vẫn có thể học lại tín hiệu tương tự thông qua proxy như external score, income, vùng, lịch sử tín dụng hoặc các biến hành vi.
+
+Vì vậy câu kết luận đúng không phải là “đã bỏ biến nhạy cảm nên model công bằng”. Câu đúng là: “đã giảm rủi ro sử dụng trực tiếp biến nhạy cảm, nhưng vẫn cần subgroup monitoring và compliance review vì proxy bias còn tồn tại.”
+
+7. KPI cần theo dõi sau triển khai
+
+▶ Triển khai thành công không dừng ở AUC; cần theo dõi risk gradient, workload, calibration, PSI, fairness và override.
+
+KPI
+
+Vì sao quan trọng
+
+Tần suất gợi ý
+
+Ngưỡng cảnh báo
+
+Default rate by risk zone
+
+Kiểm tra Green/Yellow/Red còn tách rủi ro tốt không.
+
+Theo tháng / theo cohort
+
+Các vùng risk không còn tách biệt hoặc Red default gần bằng trung bình.
+
+Captured default share
+
+Đo manual+strict review bắt được bao nhiêu ca có vấn đề.
+
+Theo tháng
+
+Captured share thấp hơn đáng kể so với validation khoảng 68%.
+
+Approval / review / reject mix
+
+Đảm bảo model không làm quá tải underwriting hoặc bóp tăng trưởng.
+
+Theo tuần / theo tháng
+
+Manual+strict vượt năng lực xử lý.
+
+Calibration / Brier score
+
+Kiểm tra score còn đọc được gần như xác suất rủi ro không.
+
+Theo tháng khi label đủ chín
+
+Brier/log loss xấu đi qua các cohort.
+
+PSI / score drift
+
+Phát hiện applicant mix hoặc cách ghi nhận dữ liệu bị lệch.
+
+Theo tháng
+
+PSI > 0.1 cảnh báo; > 0.25 drift mạnh.
+
+Fairness / subgroup gap
+
+Proxy bias còn tồn tại dù đã bỏ biến nhạy cảm.
+
+Theo tháng / compliance review
+
+High-risk rate hoặc recall gap tăng ở nhóm protected/proxy.
+
+Human override rate
+
+Cho biết underwriter có tin score hay thường xuyên override không.
+
+Theo tháng
+
+Override cao nhưng không có lý do ghi nhận.
+
+↳ Nghĩa là: Nếu không có monitoring, score rất dễ biến thành một black box mới; monitoring là phần bảo vệ business khỏi drift và proxy bias.
+
+8. Lộ trình triển khai
+
+▶ Lộ trình nên đi từ pilot có kiểm soát, sang monitoring, rồi mới đến production có policy và compliance sign-off.
+
+Giai đoạn
+
+Mục tiêu
+
+Hành động
+
+Dấu hiệu thành công
+
+0-30 ngày
+
+Pilot workflow hỗ trợ quyết định
+
+Dùng governance-safe score; hiển thị Green/Yellow/Red; yêu cầu ghi chú với Yellow/Red.
+
+Underwriter dùng được score mà không thay đổi quyền quyết định cuối.
+
+31-60 ngày
+
+Validate business và fairness monitoring
+
+Theo dõi early delinquency/default proxy theo risk zone; monitor PSI và subgroup gap; review override.
+
+Risk gradient ổn định và không xuất hiện subgroup issue không chấp nhận được.
+
+61-90 ngày
+
+Tiến tới production có kiểm soát
+
+Đặt threshold theo cost matrix; viết policy; thêm model governance checklist; chuẩn bị champion/challenger review.
+
+Decision policy có guardrail được business, risk và compliance đồng thuận.
+
+↳ Nghĩa là: Không nên nhảy thẳng từ notebook sang production. Cần pilot, đo hành vi thật và có business cost matrix.
+
+9. Bài này có thể và không thể claim điều gì
+
+▶ Bài này chứng minh được khả năng phân tích, kiểm chứng và ưu tiên rủi ro; chưa chứng minh được ROI tài chính thật vì thiếu cost/LGD/profit và test không có TARGET.
+
+Có thể claim:
+
+Dữ liệu đã được đưa về một master table đúng grain, không duplicate SK_ID_CURR.
+
+Dashboard phát hiện pattern rủi ro rõ ở payment, credit history, utilization và risk segment.
+
+Diagnostic xác nhận nhiều pattern vẫn có ý nghĩa khi kiểm soát đồng thời các biến khác.
+
+ML tạo được score xếp hạng rủi ro có lift rõ rệt và chuyển được thành ba vùng review.
+
+Governance analysis phát hiện proxy bias và đưa ra guardrail hợp lý.
+
+Không nên claim:
+
+Không claim quan hệ nhân quả.
+
+Không claim model đã sẵn sàng auto-approve/auto-reject.
+
+Không claim performance trên Kaggle test vì test không có TARGET.
+
+Không claim fairness đã được giải quyết hoàn toàn.
+
+Không claim ROI tiền tệ khi chưa có cost matrix và outcome sau triển khai.
+
+10. Câu chuyện business cuối cùng
+
+▶ Rủi ro tín dụng không đến từ một biến đơn lẻ; nó là tổ hợp của khả năng chi trả, lịch sử tín dụng, hành vi thanh toán, external score và policy context.
+
+Câu chuyện cuối cùng của toàn bộ project:
+
+Home Credit không chỉ cần biết “ai có rủi ro cao hơn”, mà cần một cách sử dụng dữ liệu để ưu tiên nguồn lực thẩm định. Dashboard giúp phát hiện nhóm có default rate cao. Diagnostic giúp kiểm tra pattern đó có còn đáng tin khi xét nhiều biến cùng lúc. Machine Learning giúp biến các tín hiệu thành score và risk band có thể vận hành.
+
+Khuyến nghị cuối cùng là dùng framework Green / Yellow / Red để hỗ trợ quy trình thẩm định:
+
+Green: xử lý nhanh hơn nhưng vẫn theo policy bắt buộc.
+
+Yellow: manual review có checklist.
+
+Red: strict review, không auto-reject.
+
+Đây là hướng cân bằng giữa tăng trưởng và kiểm soát rủi ro: không siết toàn bộ danh mục, không mở rộng mù quáng, mà tập trung attention vào đúng nhóm hồ sơ cần xem kỹ nhất.

@@ -1,0 +1,4 @@
+name,path,rows,columns
+final_customer_analysis_table,data/processed/final_customer_analysis_table.csv.gz,356255,271
+final_customer_analysis_train,data/processed/final_customer_analysis_train.csv.gz,307511,271
+final_customer_analysis_test,data/processed/final_customer_analysis_test.csv.gz,48744,271
