@@ -23,6 +23,13 @@ The command below retrains the LightGBM v3-style model from the processed master
 python src/step08_train_champion_v3.py --mode train
 ```
 
+The retrain-only `calibration_score_distribution_shift.csv` compares raw and
+calibrated probabilities, retaining all observations in reference quantile buckets
+or explicit tails. A constant raw vector still has a matching-value bucket and
+two tails. The report records comparison tail counts and sample sizes. This is a
+calibration transformation diagnostic, not a time or population drift estimate;
+it does not replace the committed evidence in `outputs/final/psi_summary.csv`.
+
 Exact retraining metrics can vary with package versions and hardware. The published portfolio metrics should be audited from `outputs/final/` and `docs/METRICS_SOURCE_OF_TRUTH.csv`.
 
 ## Split Design
