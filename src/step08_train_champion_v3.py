@@ -20,6 +20,7 @@ Two modes are available:
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left
 import csv
 import gzip
 import json
@@ -490,20 +491,71 @@ def build_decision_bands(y_true, score) -> list[dict[str, object]]:
 
 
 def build_score_distribution_shift(reference_score, comparison_score, bins: int = 10) -> list[dict[str, object]]:
-    import numpy as np
-    import pandas as pd
+    """Compare two probability distributions without dropping out-of-range tails."""
+    if type(bins) is not int or not 1 <= bins <= 100:
+        raise ValueError("bins must be an integer between 1 and 100")
 
-    reference_score = np.asarray(reference_score, dtype=float)
-    comparison_score = np.asarray(comparison_score, dtype=float)
-    edges = np.unique(np.quantile(reference_score, np.linspace(0, 1, bins + 1)))
-    if len(edges) < 3:
-        return [{"shift_type": "raw_vs_calibrated_score_shift", "score_distribution_shift_index": 0.0}]
-    ref_bins = pd.cut(reference_score, edges, include_lowest=True, duplicates="drop")
-    cmp_bins = pd.cut(comparison_score, edges, include_lowest=True, duplicates="drop")
-    ref_pct = ref_bins.value_counts(normalize=True, sort=False).replace(0, 1e-6)
-    cmp_pct = cmp_bins.value_counts(normalize=True, sort=False).replace(0, 1e-6)
-    shift_index = float(((cmp_pct - ref_pct) * np.log(cmp_pct / ref_pct)).sum())
-    return [{"shift_type": "raw_vs_calibrated_score_shift", "score_distribution_shift_index": shift_index}]
+    def probabilities(values):
+        if getattr(values, "ndim", 1) != 1 or isinstance(values, (str, bytes)):
+            raise ValueError("Expected a one-dimensional probability vector")
+        try:
+            result = [float(value) for value in values]
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Expected a one-dimensional probability vector") from exc
+        if not result or any(not math.isfinite(v) or not 0 <= v <= 1 for v in result):
+            raise ValueError("Expected finite probabilities in [0, 1] and no empty vector")
+        return result
+
+    reference = sorted(probabilities(reference_score))
+    comparison = probabilities(comparison_score)
+    lo, hi = reference[0], reference[-1]
+
+    # Linear reference quantiles; collapse duplicate edges without dropping ties.
+    edges = set()
+    for i in range(1, bins):
+        index, remainder = divmod((len(reference) - 1) * i, bins)
+        left = reference[index]
+        right = reference[min(index + 1, len(reference) - 1)]
+        cut = left + (right - left) * remainder / bins
+        if lo < cut < hi:
+            edges.add(cut)
+    cuts = sorted(edges)
+
+    def bucket_counts(values):
+        counts = [0] * (len(cuts) + 3)
+        for value in values:
+            if value < lo:
+                k = 0
+            elif value > hi:
+                k = len(counts) - 1
+            else:
+                k = bisect_left(cuts, value) + 1
+            counts[k] += 1
+        return counts
+
+    reference_counts = bucket_counts(reference)
+    comparison_counts = bucket_counts(comparison)
+
+    # Both tails participate, and both distributions retain total mass of one.
+    def smoothed_fractions(counts, size):
+        fractions = [max(count / size, 1e-6) for count in counts]
+        mass = math.fsum(fractions)
+        return [fraction / mass for fraction in fractions]
+
+    ref_pct = smoothed_fractions(reference_counts, len(reference))
+    cmp_pct = smoothed_fractions(comparison_counts, len(comparison))
+    shift_index = math.fsum((b - a) * math.log(b / a) for a, b in zip(ref_pct, cmp_pct, strict=True))
+    return [
+        {
+            "shift_type": "raw_vs_calibrated_score_shift",
+            "score_distribution_shift_index": shift_index,
+            "reference_count": len(reference),
+            "comparison_count": len(comparison),
+            "comparison_below_reference_min": comparison_counts[0],
+            "comparison_above_reference_max": comparison_counts[-1],
+            "bucket_count": len(reference_counts),
+        }
+    ]
 
 
 def build_fairness_rows(X, y_true, score) -> list[dict[str, object]]:
