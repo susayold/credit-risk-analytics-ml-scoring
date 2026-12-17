@@ -300,6 +300,9 @@ def split_xy(frame):
 
 
 def run_train_mode(train_file: Path, test_file: Path, output_dir: Path) -> None:
+    # A retrain is not a replay of the published notebook evidence.
+    if output_dir.resolve().is_relative_to(OUTPUT_FINAL.resolve()):
+        raise ValueError("Retrain output must be outside the published outputs/final directory")
     require_train_dependencies()
 
     import pandas as pd
@@ -557,13 +560,16 @@ def main() -> None:
         type=Path,
         default=PROJECT_ROOT / "data/processed/final_customer_analysis_test.csv.gz",
     )
-    parser.add_argument("--output-dir", type=Path, default=OUTPUT_FINAL)
+    parser.add_argument(
+        "--output-dir", type=Path,
+        help="Default: outputs/final for evidence; outputs/retrain/latest for training.",
+    )
     args = parser.parse_args()
 
     if args.mode == "evidence":
-        export_evidence_outputs(args.output_dir)
+        export_evidence_outputs(args.output_dir or OUTPUT_FINAL)
     else:
-        run_train_mode(args.train_file, args.test_file, args.output_dir)
+        run_train_mode(args.train_file, args.test_file, args.output_dir or PROJECT_ROOT / "outputs/retrain/latest")
 
 
 if __name__ == "__main__":
