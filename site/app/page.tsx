@@ -6,12 +6,16 @@ import {
   Code2,
   Database,
   Download,
+  FileText,
   GitBranch,
   Layers3,
   ShieldCheck,
 } from "lucide-react";
 import Image from "next/image";
 import { DashboardGallery } from "./DashboardGallery";
+
+// Use GitHub's public viewer at the commit containing the reviewed PDF.
+const fullReportUrl = "https://github.com/susayold/credit-risk-analytics-ml-scoring/blob/bd7509675ea72661409c117abfc22bac2320688a/reports/credit_risk_full_report.pdf";
 
 const findings = [
   {
@@ -35,7 +39,7 @@ const findings = [
     title: "Affordability ratios need context, not a single cutoff",
     body: "Credit-to-income and annuity-to-income relationships are not perfectly linear. A large loan is not automatically high risk when income and repayment behavior support it. Ratios work best as screening features alongside payment and bureau signals.",
     metric: "271",
-    label: "features in the customer master table",
+    label: "columns in the customer master table",
     tone: "neutral",
   },
   {
@@ -74,17 +78,18 @@ export default function Home() {
         <div className="hero-copy">
           <p className="eyebrow">Python · SQL · Power BI · Machine Learning</p>
           <h1>Credit Risk Analytics &amp; ML Scoring Pipeline</h1>
-          <p className="hero-summary">An end-to-end case study that turns 307K labeled loan applications and multi-table credit history into a 271-feature customer view, an interactive Power BI decision layer and an ML-based review queue.</p>
+          <p className="hero-summary">An end-to-end case study that turns 307K labeled loan applications and multi-table credit history into a 271-column customer view, an interactive Power BI decision layer and an ML-based review queue.</p>
           <div className="hero-actions">
             <a className="button primary" href="#dashboard"><BarChart3 size={18} /> Explore the dashboard</a>
-            <a className="button secondary" href="/credit-risk-power-bi-dashboard.pdf" target="_blank"><Download size={18} /> Dashboard PDF</a>
+            <a className="button secondary" href="/credit-risk-power-bi-dashboard.pdf" target="_blank" rel="noreferrer"><Download size={18} aria-hidden="true" /> Dashboard PDF · 6 pages</a>
+            <a className="button secondary" href={fullReportUrl}><FileText size={18} aria-hidden="true" /> Full report · 204 pages</a>
           </div>
         </div>
         <div className="hero-facts" aria-label="Project highlights">
           <div><strong>307,511</strong><span>labeled applications</span></div>
-          <div><strong>271</strong><span>customer-level features</span></div>
+          <div><strong>271</strong><span>master columns (269 base features)</span></div>
           <div><strong>8.07%</strong><span>portfolio default baseline</span></div>
-          <div><strong>0.7907</strong><span>LightGBM ROC-AUC</span></div>
+          <div><strong>0.7907</strong><span>LightGBM ROC-AUC on fixed holdout</span></div>
         </div>
         <a className="hero-dashboard-preview" href="#dashboard" aria-label="Explore the complete Power BI dashboard">
           <Image src="/dashboard/dashboard_page_01.png" alt="Power BI credit risk portfolio overview" width={1600} height={900} priority unoptimized />
@@ -123,7 +128,7 @@ export default function Home() {
       <section className="section model-section" id="model">
         <div className="section-heading split-heading">
           <div><p className="eyebrow">Model performance</p><h2>From risk score to a focused review queue</h2></div>
-          <p>LightGBM was selected as the practical champion because the weighted ensemble produced no meaningful AUC improvement while adding complexity.</p>
+          <p>LightGBM was selected because the weighted ensemble did not materially improve ranking. The 61,504 labeled validation rows (9.37% defaults) are a fixed holdout, not out-of-time data. A separate 49,202-row split was used for calibration. The 8.07% portfolio baseline is not the validation default rate.</p>
         </div>
         <div className="model-grid">
           <div className="model-scoreboard">
@@ -188,10 +193,11 @@ export default function Home() {
           <p>The repository is organized by purpose so reviewers can move directly from code to output without searching through draft files.</p>
         </div>
         <div className="evidence-links">
+          <a href="/credit-risk-power-bi-dashboard.pdf" target="_blank" rel="noreferrer"><BarChart3 size={22} aria-hidden="true" /><div><strong>Dashboard PDF · 6 pages</strong><span>Power BI views for a quick portfolio review.</span></div><ArrowUpRight size={18} aria-hidden="true" /></a>
+          <a href={fullReportUrl}><FileText size={22} aria-hidden="true" /><div><strong>Full report · 204 pages</strong><span>Methods, model comparisons and limitations in the GitHub PDF viewer.</span></div><ArrowUpRight size={18} aria-hidden="true" /></a>
           <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/sql" target="_blank" rel="noreferrer"><Database size={22} /><div><strong>SQL ETL</strong><span>Seven scripts from base cleaning to customer master and segment analysis.</span></div><ArrowUpRight size={18} /></a>
           <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/src" target="_blank" rel="noreferrer"><Code2 size={22} /><div><strong>Python pipeline</strong><span>Descriptive, diagnostic and modeling code with generated result tables.</span></div><ArrowUpRight size={18} /></a>
-          <a href="/credit-risk-power-bi-dashboard.pdf" target="_blank"><BarChart3 size={22} /><div><strong>Power BI export</strong><span>Open the complete six-page dashboard as a PDF.</span></div><ArrowUpRight size={18} /></a>
-          <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/outputs" target="_blank" rel="noreferrer"><ShieldCheck size={22} /><div><strong>Analysis results</strong><span>Tables and figures supporting every reported metric.</span></div><ArrowUpRight size={18} /></a>
+          <a className="evidence-link-wide" href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/outputs" target="_blank" rel="noreferrer"><ShieldCheck size={22} /><div><strong>Analysis results</strong><span>Tables and figures supporting every reported metric.</span></div><ArrowUpRight size={18} /></a>
         </div>
       </section>
 

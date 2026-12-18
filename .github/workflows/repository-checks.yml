@@ -32,6 +32,10 @@ jobs:
         with:
           lfs: false
 
+      - name: Fetch the existing dashboard PDF only
+        run: |
+          git lfs install --local --skip-repo
+          git lfs pull --include="site/public/credit-risk-power-bi-dashboard.pdf" --exclude=""
       - name: Set up Node
         uses: actions/setup-node@v4
         with:

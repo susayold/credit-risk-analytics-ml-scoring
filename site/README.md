@@ -7,9 +7,18 @@ The first viewport introduces the project, followed immediately by the actual si
 ## Local Preview
 
 ```bash
-npm install
+# From the repository root, hydrate this single Git LFS asset.
+git lfs install --local --skip-repo
+git lfs pull --include="site/public/credit-risk-power-bi-dashboard.pdf" --exclude=""
+cd site
+npm ci
 npm run dev
 ```
+
+If the PDF is unavailable and you are offline, open the six committed PNGs
+in `public/dashboard/` directly. They are static screenshots. The preview
+and production start checks report a missing PDF rather than serving a
+Git LFS placeholder.
 
 ## Verification
 
@@ -17,4 +26,4 @@ npm run dev
 npm test
 ```
 
-The site is intentionally self-contained: dashboard images and the PDF export are stored in `public/` and no external data service is required.
+The site is intended to be self-contained after fetching the pinned PDF. The build verifies the PDF bytes and the test checks that both download links point to the built asset. No live data service is used.

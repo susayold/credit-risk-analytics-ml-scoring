@@ -25,7 +25,7 @@ The six-page dashboard is the main business deliverable. It connects portfolio h
 
 ## Business Results
 
-- Built a **271-feature customer-level master table** from **307,511 labeled applications**.
+- Built a **271-column customer-level master table** (269 base features plus the application ID and target) from **307,511 labeled applications**.
 - Established an **8.07% portfolio default baseline**; accuracy alone is therefore not a reliable evaluation metric.
 - Identified credit card utilization above 100% as a severe behavioral signal: **25.50% default**, or **3.16x baseline**.
 - Found customers with at least two overdue bureau loans had a **36.80% default rate**. This is a strong signal, but the segment is small and should be interpreted with sample-size caution.
@@ -125,8 +125,11 @@ python src/step08_train_champion_v3.py --mode train --output-dir outputs/retrain
 ## Run the Portfolio Website
 
 ```bash
+# Fetch only the dashboard PDF from Git LFS.
+git lfs install --local --skip-repo
+git lfs pull --include="site/public/credit-risk-power-bi-dashboard.pdf" --exclude=""
 cd site
-npm install
+npm ci
 npm run dev
 ```
 
