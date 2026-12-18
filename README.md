@@ -125,8 +125,11 @@ python src/step08_train_champion_v3.py --mode train --output-dir outputs/retrain
 ## Run the Portfolio Website
 
 ```bash
+# Fetch only the dashboard PDF from Git LFS.
+git lfs install --local --skip-repo
+git lfs pull --include="site/public/credit-risk-power-bi-dashboard.pdf" --exclude=""
 cd site
-npm install
+npm ci
 npm run dev
 ```
 
