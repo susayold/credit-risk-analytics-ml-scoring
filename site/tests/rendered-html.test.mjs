@@ -30,8 +30,21 @@ test("server-renders the credit risk portfolio", async () => {
   assert.ok(html.includes(`${(100 * card.split.validation_default_rate).toFixed(2)}% defaults`));
   assert.ok(html.includes(`${card.split.calibration_rows.toLocaleString("en-US")}-row split was used for calibration`));
   assert.match(html, /fixed holdout, not out-of-time data/);
-  assert.equal(html.split(`href="/${DASHBOARD_PDF}"`).length - 1, 2);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
+});
+
+test("separates the six-page dashboard from the original 204-page full report", async () => {
+  const html = await (await render()).text();
+  const fullReport = "https://github.com/susayold/credit-risk-analytics-ml-scoring/blob/bd7509675ea72661409c117abfc22bac2320688a/reports/credit_risk_full_report.pdf";
+  const anchors = Array.from(html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g));
+  for (const [href, label] of [
+    [`/${DASHBOARD_PDF}`, "Dashboard PDF · 6 pages"],
+    [fullReport, "Full report · 204 pages"],
+  ]) {
+    const links = anchors.filter(([, attrs]) => attrs.includes(`href="${href}"`));
+    assert.equal(links.length, 2, label);
+    for (const [, , body] of links) assert.ok(body.includes(label), label);
+  }
 });
 
 test("packages the exact downloadable PDF instead of a Git LFS pointer", () => {

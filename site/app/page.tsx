@@ -6,12 +6,16 @@ import {
   Code2,
   Database,
   Download,
+  FileText,
   GitBranch,
   Layers3,
   ShieldCheck,
 } from "lucide-react";
 import Image from "next/image";
 import { DashboardGallery } from "./DashboardGallery";
+
+// Use GitHub's public viewer at the commit containing the reviewed PDF.
+const fullReportUrl = "https://github.com/susayold/credit-risk-analytics-ml-scoring/blob/bd7509675ea72661409c117abfc22bac2320688a/reports/credit_risk_full_report.pdf";
 
 const findings = [
   {
@@ -77,7 +81,8 @@ export default function Home() {
           <p className="hero-summary">An end-to-end case study that turns 307K labeled loan applications and multi-table credit history into a 271-column customer view, an interactive Power BI decision layer and an ML-based review queue.</p>
           <div className="hero-actions">
             <a className="button primary" href="#dashboard"><BarChart3 size={18} /> Explore the dashboard</a>
-            <a className="button secondary" href="/credit-risk-power-bi-dashboard.pdf" target="_blank"><Download size={18} /> Dashboard PDF</a>
+            <a className="button secondary" href="/credit-risk-power-bi-dashboard.pdf" target="_blank" rel="noreferrer"><Download size={18} aria-hidden="true" /> Dashboard PDF · 6 pages</a>
+            <a className="button secondary" href={fullReportUrl}><FileText size={18} aria-hidden="true" /> Full report · 204 pages</a>
           </div>
         </div>
         <div className="hero-facts" aria-label="Project highlights">
@@ -188,10 +193,11 @@ export default function Home() {
           <p>The repository is organized by purpose so reviewers can move directly from code to output without searching through draft files.</p>
         </div>
         <div className="evidence-links">
+          <a href="/credit-risk-power-bi-dashboard.pdf" target="_blank" rel="noreferrer"><BarChart3 size={22} aria-hidden="true" /><div><strong>Dashboard PDF · 6 pages</strong><span>Power BI views for a quick portfolio review.</span></div><ArrowUpRight size={18} aria-hidden="true" /></a>
+          <a href={fullReportUrl}><FileText size={22} aria-hidden="true" /><div><strong>Full report · 204 pages</strong><span>Methods, model comparisons and limitations in the GitHub PDF viewer.</span></div><ArrowUpRight size={18} aria-hidden="true" /></a>
           <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/sql" target="_blank" rel="noreferrer"><Database size={22} /><div><strong>SQL ETL</strong><span>Seven scripts from base cleaning to customer master and segment analysis.</span></div><ArrowUpRight size={18} /></a>
           <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/src" target="_blank" rel="noreferrer"><Code2 size={22} /><div><strong>Python pipeline</strong><span>Descriptive, diagnostic and modeling code with generated result tables.</span></div><ArrowUpRight size={18} /></a>
-          <a href="/credit-risk-power-bi-dashboard.pdf" target="_blank"><BarChart3 size={22} /><div><strong>Power BI export</strong><span>Open the complete six-page dashboard as a PDF.</span></div><ArrowUpRight size={18} /></a>
-          <a href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/outputs" target="_blank" rel="noreferrer"><ShieldCheck size={22} /><div><strong>Analysis results</strong><span>Tables and figures supporting every reported metric.</span></div><ArrowUpRight size={18} /></a>
+          <a className="evidence-link-wide" href="https://github.com/susayold/credit-risk-analytics-ml-scoring/tree/main/outputs" target="_blank" rel="noreferrer"><ShieldCheck size={22} /><div><strong>Analysis results</strong><span>Tables and figures supporting every reported metric.</span></div><ArrowUpRight size={18} /></a>
         </div>
       </section>
 
