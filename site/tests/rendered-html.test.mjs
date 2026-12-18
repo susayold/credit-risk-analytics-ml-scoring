@@ -47,6 +47,14 @@ test("separates the six-page dashboard from the original 204-page full report", 
   }
 });
 
+test("published page description uses master columns, not feature count", async () => {
+  const html = await (await render()).text();
+  const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
+  const [, inventory] = readFileSync(new URL("../../outputs/final/feature_inventory.csv", import.meta.url), "utf8").trim().split(/\r?\n/);
+  const [columns, , , features] = inventory.split(",");
+  assert.ok(description?.includes(`${columns}-column customer master table (${features} base features)`), description);
+});
+
 test("packages the exact downloadable PDF instead of a Git LFS pointer", () => {
   checkDashboardPdf(new URL(`../dist/client/${DASHBOARD_PDF}`, import.meta.url));
 });
