@@ -6,11 +6,13 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "predev": "node scripts/check-dashboard-pdf.mjs",
     "dev": "vinext dev",
     "prebuild": "node scripts/check-dashboard-pdf.mjs",
     "build": "vinext build",
+    "prestart": "node scripts/check-dashboard-pdf.mjs --built",
     "start": "vinext start",
-    "test": "npm run build && node --test tests/rendered-html.test.mjs",
+    "test": "npm run build && node --test tests/rendered-html.test.mjs tests/dashboard-pdf-guard.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
   },
   "dependencies": {

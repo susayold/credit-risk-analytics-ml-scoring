@@ -25,7 +25,7 @@ The six-page dashboard is the main business deliverable. It connects portfolio h
 
 ## Business Results
 
-- Built a **271-feature customer-level master table** from **307,511 labeled applications**.
+- Built a **271-column customer-level master table** (269 base features plus the application ID and target) from **307,511 labeled applications**.
 - Established an **8.07% portfolio default baseline**; accuracy alone is therefore not a reliable evaluation metric.
 - Identified credit card utilization above 100% as a severe behavioral signal: **25.50% default**, or **3.16x baseline**.
 - Found customers with at least two overdue bureau loans had a **36.80% default rate**. This is a strong signal, but the segment is small and should be interpreted with sample-size caution.

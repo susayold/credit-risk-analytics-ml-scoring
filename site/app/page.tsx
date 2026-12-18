@@ -35,7 +35,7 @@ const findings = [
     title: "Affordability ratios need context, not a single cutoff",
     body: "Credit-to-income and annuity-to-income relationships are not perfectly linear. A large loan is not automatically high risk when income and repayment behavior support it. Ratios work best as screening features alongside payment and bureau signals.",
     metric: "271",
-    label: "features in the customer master table",
+    label: "columns in the customer master table",
     tone: "neutral",
   },
   {
@@ -74,7 +74,7 @@ export default function Home() {
         <div className="hero-copy">
           <p className="eyebrow">Python · SQL · Power BI · Machine Learning</p>
           <h1>Credit Risk Analytics &amp; ML Scoring Pipeline</h1>
-          <p className="hero-summary">An end-to-end case study that turns 307K labeled loan applications and multi-table credit history into a 271-feature customer view, an interactive Power BI decision layer and an ML-based review queue.</p>
+          <p className="hero-summary">An end-to-end case study that turns 307K labeled loan applications and multi-table credit history into a 271-column customer view, an interactive Power BI decision layer and an ML-based review queue.</p>
           <div className="hero-actions">
             <a className="button primary" href="#dashboard"><BarChart3 size={18} /> Explore the dashboard</a>
             <a className="button secondary" href="/credit-risk-power-bi-dashboard.pdf" target="_blank"><Download size={18} /> Dashboard PDF</a>
@@ -82,9 +82,9 @@ export default function Home() {
         </div>
         <div className="hero-facts" aria-label="Project highlights">
           <div><strong>307,511</strong><span>labeled applications</span></div>
-          <div><strong>271</strong><span>customer-level features</span></div>
+          <div><strong>271</strong><span>master columns (269 base features)</span></div>
           <div><strong>8.07%</strong><span>portfolio default baseline</span></div>
-          <div><strong>0.7907</strong><span>LightGBM ROC-AUC</span></div>
+          <div><strong>0.7907</strong><span>LightGBM ROC-AUC on fixed holdout</span></div>
         </div>
         <a className="hero-dashboard-preview" href="#dashboard" aria-label="Explore the complete Power BI dashboard">
           <Image src="/dashboard/dashboard_page_01.png" alt="Power BI credit risk portfolio overview" width={1600} height={900} priority unoptimized />
@@ -123,7 +123,7 @@ export default function Home() {
       <section className="section model-section" id="model">
         <div className="section-heading split-heading">
           <div><p className="eyebrow">Model performance</p><h2>From risk score to a focused review queue</h2></div>
-          <p>LightGBM was selected as the practical champion because the weighted ensemble produced no meaningful AUC improvement while adding complexity.</p>
+          <p>LightGBM was selected because the weighted ensemble did not materially improve ranking. The 61,504 labeled validation rows (9.37% defaults) are a fixed holdout, not out-of-time data. A separate 49,202-row split was used for calibration. The 8.07% portfolio baseline is not the validation default rate.</p>
         </div>
         <div className="model-grid">
           <div className="model-scoreboard">

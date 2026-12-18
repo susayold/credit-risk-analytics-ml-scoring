@@ -15,6 +15,11 @@ npm ci
 npm run dev
 ```
 
+If the PDF is unavailable and you are offline, open the six committed PNGs
+in `public/dashboard/` directly. They are static screenshots. The preview
+and production start checks report a missing PDF rather than serving a
+Git LFS placeholder.
+
 ## Verification
 
 ```bash
